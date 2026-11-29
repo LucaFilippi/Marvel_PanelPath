@@ -14,51 +14,8 @@ import com.lucafilippi.panelpath.data.*
 import java.time.*
 import java.time.format.DateTimeFormatter
 
-@Composable internal fun ReadingHistoryScreen(vm: PanelViewModel, onIssue: (String) -> Unit) {
-    val issues by vm.issues.collectAsStateWithLifecycle()
-    val sagas by vm.sagas.collectAsStateWithLifecycle()
-    val entries by vm.sagaEntries.collectAsStateWithLifecycle()
-    val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
-    var series by remember { mutableStateOf("") }
-    var sagaId by remember { mutableStateOf<String?>(null) }
-    var start by remember { mutableStateOf("") }
-    var end by remember { mutableStateOf("") }
-    var oldest by remember { mutableStateOf(false) }
-    val sagaIds = remember(sagaId, entries, tracked) { sagaOrderedIssueIds(entries.filter { it.sagaId == sagaId }, tracked).toSet() }
-    val from = runCatching { LocalDate.parse(start).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
-    val until = runCatching { LocalDate.parse(end).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
-    val shown = remember(issues, series, sagaId, sagaIds, from, until, oldest) {
-        readingHistory(issues, series, if (sagaId == null) null else sagaIds, from, until, oldest)
-    }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Reading History", style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(series, { series = it }, label = { Text("Filter series") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            FilterChip(sagaId == null, { sagaId = null }, label = { Text("All sagas") })
-            sagas.forEach { saga -> FilterChip(sagaId == saga.id, { sagaId = saga.id }, label = { Text(saga.name) }) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(start, { start = it }, label = { Text("From YYYY-MM-DD") }, modifier = Modifier.weight(1f), singleLine = true, isError = start.isNotBlank() && from == null)
-            OutlinedTextField(end, { end = it }, label = { Text("To YYYY-MM-DD") }, modifier = Modifier.weight(1f), singleLine = true, isError = end.isNotBlank() && until == null)
-        }
-        Row { TextButton(onClick = { oldest = !oldest }) { Text(if (oldest) "Oldest first" else "Most recent") }
-            TextButton(onClick = { series = ""; sagaId = null; start = ""; end = "" }) { Text("Reset filters") } }
-        if (shown.isEmpty()) Text("No reading history matches. Complete an issue or reset your filters.", color = PanelPalette.muted)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val grouped = shown.groupBy { issue -> issue.completedAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() } }
-            grouped.forEach { (date, values) ->
-                item(key = "date-$date") { Text(when(date) { null -> "Completion date unknown"; LocalDate.now() -> "Today"; LocalDate.now().minusDays(1) -> "Yesterday"; else -> date.format(DateTimeFormatter.ISO_LOCAL_DATE) }, style = MaterialTheme.typography.titleMedium) }
-                items(values, key = { it.id }) { issue ->
-                    Column {
-                        IssueCard(issue.title, issue.series, issue.number, issue.image, "Completed") { onIssue(issue.id) }
-                        val names = sagas.filter { saga -> issue.id in sagaOrderedIssueIds(entries.filter { it.sagaId == saga.id }, tracked) }.joinToString { it.name }
-                        if (names.isNotEmpty()) Text("Sagas: $names", color = PanelPalette.muted)
-                        IssueQuickActions(vm, issue, onIssue)
-                    }
-                }
-            }
-        }
-    }
+@Composable internal fun ReadingHistoryScreen(vm: PanelViewModel, onIssue: (String) -> Unit, onSettings: () -> Unit) {
+    ReadingAnalyticsScreen(vm, onIssue, onSettings, initialTab = 1)
 }
 
 @Composable internal fun IssueQuickActions(vm: PanelViewModel, issue: SavedIssue, onIssue: (String) -> Unit) {

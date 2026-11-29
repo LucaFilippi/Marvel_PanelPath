@@ -42,7 +42,7 @@ fun seriesRatings(issues: List<SavedIssue>, series: List<SavedSeries>): List<Ser
 
 fun readingSnapshot(
     issues: List<SavedIssue>, series: List<SavedSeries>, sagas: List<Saga>,
-    entries: List<SagaEntry>, tracked: List<SagaTrackedIssue>
+    entries: List<SagaEntry>, tracked: List<SagaTrackedIssue>, readingEvents: List<ReadingEvent>? = null
 ): ReadingSnapshot {
     val unique = issues.distinctBy { it.id }
     val library = unique.filter { it.inLibrary }
@@ -56,12 +56,15 @@ fun readingSnapshot(
         RatingDecade(decade, values.map { it.rating!!.toDouble() }.average(), values.size)
     }.sortedBy { it.decade }
     val dated = unique.filter { it.status == ReadingStatus.COMPLETED && it.completedAt != null }
-    val months = dated.groupBy { issue ->
+    val legacyMonths = dated.groupBy { issue ->
         Calendar.getInstance().apply { timeInMillis = issue.completedAt!! }.let {
             it.get(Calendar.YEAR) to it.get(Calendar.MONTH) + 1
         }
     }.map { (date, values) -> ReadingMonth(date.first, date.second, values.size) }
         .sortedWith(compareBy({ it.year }, { it.month }))
+    val months = readingEvents?.mapNotNull { it.date() }?.groupBy { it.year to it.monthValue }
+        ?.map { (date, values) -> ReadingMonth(date.first, date.second, values.size) }
+        ?.sortedWith(compareBy({ it.year }, { it.month })) ?: legacyMonths
     return ReadingSnapshot(
         librarySeries = (series.filter { it.inLibrary }.map { "metron:${it.metronId}" } +
             seriesRatings(library, series).map { it.key }).toSet().size, libraryIssues = library.size,
@@ -73,6 +76,6 @@ fun readingSnapshot(
         distribution = (0..5).associateWith { star -> rated.count { it.rating == star } },
         topSeries = groups.filter { it.average != null }.sortedWith(compareByDescending<SeriesRating> { it.average }.thenByDescending { it.rated.size }).take(10),
         byDecade = decades, byMonth = months,
-        missingCompletionDates = unique.count { it.status == ReadingStatus.COMPLETED && it.completedAt == null }
+        missingCompletionDates = readingEvents?.count { it.date() == null } ?: unique.count { it.status == ReadingStatus.COMPLETED && it.completedAt == null }
     )
 }

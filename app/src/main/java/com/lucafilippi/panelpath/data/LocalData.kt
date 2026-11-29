@@ -2,6 +2,7 @@ package com.lucafilippi.panelpath.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.datastore.preferences.core.*
@@ -70,9 +71,10 @@ class IssueConverters {
     @TypeConverter fun toStatus(value: String) = ReadingStatus.valueOf(value)
 }
 
-@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class], version = 3, exportSchema = true)
+@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class], version = 4, exportSchema = true)
 @TypeConverters(IssueConverters::class, SagaEntryConverters::class)
 abstract class PanelDatabase : RoomDatabase() {
+    abstract fun readings(): ReadingDao
     abstract fun issues(): IssueDao
     abstract fun sagas(): SagaDao
     companion object {
@@ -105,19 +107,30 @@ abstract class PanelDatabase : RoomDatabase() {
         @Volatile private var instance: PanelDatabase? = null
         fun get(context: Context): PanelDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, PanelDatabase::class.java, "panelpath.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4).build().also { instance = it }
         }
     }
 }
 
-class LibraryRepository(private val dao: IssueDao) {
+class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase? = null) {
     val issues = dao.observeAll()
     suspend fun get(id: String) = dao.byId(id)
     suspend fun findMetron(id: Int) = dao.byMetronId(id)
-    suspend fun add(issue: SavedIssue) = dao.insert(issue)
+    suspend fun add(issue: SavedIssue): Long {
+        if (db == null) return dao.insert(issue)
+        return db.withTransaction {
+            val result = dao.insert(issue)
+            if (result != -1L && issue.status == ReadingStatus.COMPLETED) {
+                val instant = issue.completedAt?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()) }
+                db.readings().insert(ReadingEvent(issueId = issue.id, readDate = instant?.toLocalDate()?.toString(), readTime = instant?.toLocalTime()?.withNano(0)?.toString(), automatic = true))
+            }
+            result
+        }
+    }
     suspend fun remove(issue: SavedIssue) = dao.setInLibrary(issue.id, false, System.currentTimeMillis())
     suspend fun save(issue: SavedIssue) = dao.setInLibrary(issue.id, true, System.currentTimeMillis())
     suspend fun setStatus(issue: SavedIssue, status: ReadingStatus) {
+        if (db != null) { ReadingLogRepository(db).markStatus(issue.id, status); return }
         val now = System.currentTimeMillis()
         if (status == ReadingStatus.COMPLETED) dao.complete(issue.id, now) else dao.setUncompleted(issue.id, status, now)
         if (status == ReadingStatus.COMPLETED) dao.setQueued(issue.id, false, -1, now)
