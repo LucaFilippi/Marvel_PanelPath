@@ -4,7 +4,7 @@ import androidx.room.withTransaction
 
 class SagaRepository(private val db: PanelDatabase) {
     private val dao = db.sagas()
-    private val library = LibraryRepository(db.issues())
+    private val library = LibraryRepository(db.issues(), db)
     val series = dao.observeSeries()
     val sagas = dao.observeSagas()
     val entries = dao.observeEntries()

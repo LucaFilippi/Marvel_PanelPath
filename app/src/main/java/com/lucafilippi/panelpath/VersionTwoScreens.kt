@@ -318,7 +318,7 @@ import com.lucafilippi.panelpath.data.*
                 HorizontalDivider(color = PanelPalette.border)
                 SettingsRow("Comic metadata provided by Metron", onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://metron.cloud/docs/"))) })
                 HorizontalDivider(color = PanelPalette.border)
-                SettingsRow("Version", "0.4.4", { info = "Version" to "PanelPath 0.4.4" })
+                SettingsRow("Version", "0.5.0", { info = "Version" to "PanelPath 0.5.0" })
             }
         }
         Text("Made for comic readers.", Modifier.fillMaxWidth().padding(vertical = 28.dp), color = PanelPalette.muted, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -348,7 +348,7 @@ import com.lucafilippi.panelpath.data.*
             Text(label, fontWeight = FontWeight.SemiBold)
             detail?.let { Text(it, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall) }
         }
-        if (detail != "0.4.4") Icon(Icons.Outlined.ChevronRight, null, tint = PanelPalette.muted)
+        if (detail != "0.5.0") Icon(Icons.Outlined.ChevronRight, null, tint = PanelPalette.muted)
     }
 }
 
@@ -415,7 +415,10 @@ import com.lucafilippi.panelpath.data.*
     val issues by vm.issues.collectAsStateWithLifecycle()
     val issue = issues.find { it.id == id }
     var choosingSaga by remember { mutableStateOf(false) }
+    var readingEditor by remember { mutableStateOf(false) }
+    val readingEvents by vm.readingEvents.collectAsStateWithLifecycle()
     if (issue == null) { Text("Loading issue…"); return }
+    if (readingEditor) ReadingEventEditor(vm, issues, readingEvents, fixedIssue = issue, onDismiss = { readingEditor = false })
     if (choosingSaga) SagaPickerDialog(vm, { vm.addIssueToSaga(it, issue); choosingSaga = false }, { choosingSaga = false })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         issue.image?.let { AsyncImage(it, "Cover", Modifier.height(240.dp).fillMaxWidth()) }
@@ -425,6 +428,7 @@ import com.lucafilippi.panelpath.data.*
         Text("Source: ${issue.source.name.lowercase().replaceFirstChar { it.uppercase() }}")
         StatusPicker(issue.status) { vm.setStatus(issue, it) }
         OutlinedButton(onClick = { if (issue.queued) vm.unqueueIssue(issue) else vm.queueIssue(issue) }) { Text(if (issue.queued) "Remove from Reading Queue" else "Add to Reading Queue") }
+        OutlinedButton(onClick = { readingEditor = true }) { Text("Registrar leitura / releitura") }
         RatingPicker(issue.rating) { vm.rate(issue, it) }
         Button(onClick = { choosingSaga = true }) { Text("Add to Saga") }
         if (issue.inLibrary) OutlinedButton(onClick = { vm.remove(issue, onDone) }) { Text("Remove from Library") }
@@ -438,6 +442,9 @@ import com.lucafilippi.panelpath.data.*
     val busy by vm.busy.collectAsStateWithLifecycle()
     val issues by vm.issues.collectAsStateWithLifecycle()
     var choosingSaga by remember { mutableStateOf(false) }
+    var readingIssue by remember { mutableStateOf<SavedIssue?>(null) }
+    val readingEvents by vm.readingEvents.collectAsStateWithLifecycle()
+    readingIssue?.let { local -> ReadingEventEditor(vm, issues, readingEvents, fixedIssue = local, onDismiss = { readingIssue = null }) }
     if (choosingSaga && data != null) SagaPickerDialog(vm, { vm.addRemoteIssueToSaga(it, data!!); choosingSaga = false }, { choosingSaga = false })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -453,6 +460,7 @@ import com.lucafilippi.panelpath.data.*
             StatusPicker(canonical?.status ?: ReadingStatus.WANT_TO_READ) { vm.setRemoteStatus(issue, it) }
             if (canonical == null) OutlinedButton(onClick = { vm.queueRemote(issue) }) { Text("Add to Reading Queue") }
             if (canonical != null) OutlinedButton(onClick = { if (canonical.queued) vm.unqueueIssue(canonical) else vm.queueIssue(canonical) }) { Text(if (canonical.queued) "Remove from Reading Queue" else "Add to Reading Queue") }
+            OutlinedButton(onClick = { vm.prepareReading(issue) { readingIssue = it } }) { Text("Registrar leitura / releitura") }
             RatingPicker(canonical?.rating) { vm.rateRemote(issue, it) }
             Button(onClick = { if (targetSaga.isBlank()) choosingSaga = true else vm.addRemoteIssueToSaga(targetSaga, issue) }) { Text("Add to Saga") }
         }

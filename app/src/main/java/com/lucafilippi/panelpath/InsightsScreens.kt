@@ -95,13 +95,14 @@ private fun Double.stars() = String.format(Locale.getDefault(), "%.1f", this)
     }
 }
 
-@Composable internal fun DashboardScreen(vm: PanelViewModel, onSeries: (Int) -> Unit, onIssue: (String) -> Unit, onSettings: () -> Unit) {
+@Composable internal fun CollectionDashboardScreen(vm: PanelViewModel, onSeries: (Int) -> Unit, onIssue: (String) -> Unit, onSettings: () -> Unit) {
     val issues by vm.issues.collectAsStateWithLifecycle()
     val series by vm.savedSeries.collectAsStateWithLifecycle()
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     val entries by vm.sagaEntries.collectAsStateWithLifecycle()
     val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
-    val data = remember(issues, series, sagas, entries, tracked) { readingSnapshot(issues, series, sagas, entries, tracked) }
+    val readingEvents by vm.readingEvents.collectAsStateWithLifecycle()
+    val data = remember(issues, series, sagas, entries, tracked, readingEvents) { readingSnapshot(issues, series, sagas, entries, tracked, readingEvents) }
     var selectedYear by remember { mutableStateOf<Int?>(null) }
     var requireThree by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
