@@ -17,9 +17,9 @@ import java.util.concurrent.TimeUnit
 
 data class Page<T>(val count: Int = 0, val next: String? = null, val results: List<T> = emptyList())
 data class PublisherDto(val id: Int = 0, val name: String = "")
-data class SeriesDto(val id: Int, val series: String? = null, @SerializedName("year_began") val yearBegan: Int? = null, val publisher: PublisherDto? = null, @SerializedName("issue_count") val issueCount: Int? = null, val desc: String? = null)
-data class IssueSeriesDto(val id: Int = 0, val name: String? = null, val publisher: PublisherDto? = null)
-data class IssueDto(val id: Int, val series: IssueSeriesDto? = null, val number: String? = null, val issue: String? = null, val image: String? = null, @SerializedName("cover_date") val coverDate: String? = null, val desc: String? = null)
+data class SeriesDto(val id: Int, @SerializedName(value = "series", alternate = ["name"]) val series: String? = null, @SerializedName("year_began") val yearBegan: Int? = null, val publisher: PublisherDto? = null, @SerializedName("issue_count") val issueCount: Int? = null, val desc: String? = null, val volume: Int? = null)
+data class IssueSeriesDto(val id: Int = 0, val name: String? = null, val publisher: PublisherDto? = null, val volume: Int? = null)
+data class IssueDto(val id: Int, val series: IssueSeriesDto? = null, val number: String? = null, @SerializedName(value = "issue", alternate = ["title"]) val issue: String? = null, val image: String? = null, @SerializedName("cover_date") val coverDate: String? = null, val desc: String? = null, val publisher: PublisherDto? = null)
 
 interface MetronApi {
     @GET("publisher/") suspend fun publishers(@Query("name") name: String = "Marvel", @Query("page") page: Int = 1): Page<PublisherDto>
@@ -32,7 +32,7 @@ interface MetronApi {
 
 sealed interface ApiResult<out T> {
     data class Success<T>(val value: T) : ApiResult<T>
-    data class Failure(val message: String) : ApiResult<Nothing>
+    data class Failure(val message: String, val retryLater: Boolean = false) : ApiResult<Nothing>
 }
 
 class MetronRepository(private val tokenStore: TokenStore) {
@@ -40,7 +40,7 @@ class MetronRepository(private val tokenStore: TokenStore) {
         .addInterceptor(Interceptor { chain ->
             val request = chain.request()
             val token = tokenStore.read()
-            val builder = request.newBuilder().header("User-Agent", "PanelPath/0.5.0")
+            val builder = request.newBuilder().header("User-Agent", "PanelPath/${com.lucafilippi.panelpath.BuildConfig.VERSION_NAME}")
             if (request.url.isHttps && request.url.host == "metron.cloud" && !token.isNullOrBlank()) builder.header("Authorization", "Bearer $token")
             chain.proceed(builder.build())
         }).build()
@@ -48,12 +48,12 @@ class MetronRepository(private val tokenStore: TokenStore) {
         .addConverterFactory(GsonConverterFactory.create()).build().create(MetronApi::class.java)
 
     private suspend fun <T> call(block: suspend () -> T): ApiResult<T> = try {
-        if (tokenStore.read().isNullOrBlank()) ApiResult.Failure("Add your Metron token in Settings to search online.")
+        if (tokenStore.read().isNullOrBlank()) ApiResult.Failure("Add your Metron token in Settings to search online.", true)
         else ApiResult.Success(block())
     } catch (e: HttpException) {
-        ApiResult.Failure(when (e.code()) { 401, 403 -> "Token rejected by Metron. Check or replace it in Settings."; 429 -> "Metron rate limit reached. Try again later."; in 500..599 -> "Metron is temporarily unavailable."; else -> "Metron request failed (HTTP ${e.code()})." })
-    } catch (_: SocketTimeoutException) { ApiResult.Failure("Connection timed out. Try again.") }
-      catch (_: IOException) { ApiResult.Failure("No connection to Metron. Check your internet access.") }
+        ApiResult.Failure(when (e.code()) { 401, 403 -> "Token rejected by Metron. Check or replace it in Settings."; 429 -> "Metron rate limit reached. Try again later."; in 500..599 -> "Metron is temporarily unavailable."; else -> "Metron request failed (HTTP ${e.code()})." }, e.code() in listOf(401, 403, 429) || e.code() >= 500)
+    } catch (_: SocketTimeoutException) { ApiResult.Failure("Connection timed out. Try again.", true) }
+      catch (_: IOException) { ApiResult.Failure("No connection to Metron. Check your internet access.", true) }
       catch (e: CancellationException) { throw e }
       catch (_: Exception) { ApiResult.Failure("Could not read the Metron response.") }
 

@@ -1,6 +1,6 @@
 # PanelPath
 
-**Your Comic Reading Companion** — a native Android app for tracking a personal comic reading library. Version **0.5.0** adds Reading Analytics with five dashboard tabs, first readings and rereads, interactive charts, reading goals, forecasts, and a daily activity calendar. It does not display comic pages.
+**Your Comic Reading Companion** — a native Android app for tracking a personal comic reading library. Version **0.5.1** adds complete local backups, CSV exports, and library metadata repair. It does not display comic pages.
 
 ## Features
 
@@ -78,3 +78,12 @@ Arquivos novos: `ReadingAnalyticsScreen.kt`, `ReadingAnalyticsComponents.kt`, `R
 
 Validação de Reading Analytics: 29 testes unitários e 10 testes instrumentados no emulador Pixel_10 / Android 16. Comando completo: `gradlew.bat testDebugUnitTest assembleDebug lintDebug connectedDebugAndroidTest`. Os testes cobrem migração com datas conhecidas/desconhecidas, reabertura do banco, avaliações e Sagas existentes, releituras, datas retroativas, edição/exclusão, submissão idempotente, Undo concorrente, viradas de mês/ano, médias, sequências, filtros, comparações, metas e projeções.
 Também foram verificadas no emulador as cinco abas, os estados vazios, os formulários de registro de leitura e de meta, a navegação para Forecast e a apresentação do simulador. Após os ajustes visuais, `assembleDebug lintDebug` passou novamente. O lint mantém apenas avisos de dependências/target API/Kapt já existentes no projeto.
+
+
+## Data & Backup (0.5.1)
+
+In Settings, open **Data & Backup** to save complete JSON backups or UTF-8 reading data and statistics CSVs. The Android file picker controls the destination. Use Share after exporting to send an exported copy. JSON includes schema and app versions, a timestamp, connected data with original IDs, and personal preferences. Metron credentials are never read by the export code. Keep personal backup files private.
+
+Open **Import Backup** from Settings or the first-run screen. Preview the validated contents before choosing **Merge Data** or **Restore Backup**. Merge remaps matching Metron IDs, preserves local records on conflict, and combines recorded readings and relationships without importing the same IDs twice. Restore requires confirmation and writes a recoverable on-device safety copy before replacing data. The latest safety copy can be opened on the backup screen. This works offline with JSON files up to 64 MiB. CSVs are for analysis, not restoration.
+
+Room migration 4 → 5 adds issue publication dates, series and issue volumes, and a transactional store for profile and library view preferences. Existing preferences are copied from their previous local storage on first use. Under **Maintenance**, **Repair Library Metadata** retries incomplete records using their Metron IDs and reports which records were updated. Repair also runs automatically when an existing or newly configured token is available. Existing library, ratings, favorites, and reading history remain intact.

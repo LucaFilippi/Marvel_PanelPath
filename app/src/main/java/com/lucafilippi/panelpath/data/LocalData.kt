@@ -35,7 +35,9 @@ data class SavedIssue(
     val ratingUpdatedAt: Long? = null,
     val metronSeriesId: Int? = null,
     @ColumnInfo(defaultValue = "0") val queued: Boolean = false,
-    @ColumnInfo(defaultValue = "-1") val queuePosition: Int = -1
+    @ColumnInfo(defaultValue = "-1") val queuePosition: Int = -1,
+    val volume: Int? = null,
+    val publicationDate: String? = null
 )
 
 @Dao interface IssueDao {
@@ -71,9 +73,10 @@ class IssueConverters {
     @TypeConverter fun toStatus(value: String) = ReadingStatus.valueOf(value)
 }
 
-@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class], version = 4, exportSchema = true)
+@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class, BackupPreferences::class], version = 5, exportSchema = true)
 @TypeConverters(IssueConverters::class, SagaEntryConverters::class)
 abstract class PanelDatabase : RoomDatabase() {
+    abstract fun backup(): BackupDao
     abstract fun readings(): ReadingDao
     abstract fun issues(): IssueDao
     abstract fun sagas(): SagaDao
@@ -107,7 +110,7 @@ abstract class PanelDatabase : RoomDatabase() {
         @Volatile private var instance: PanelDatabase? = null
         fun get(context: Context): PanelDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, PanelDatabase::class.java, "panelpath.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4).build().also { instance = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5).build().also { instance = it }
         }
     }
 }
@@ -146,16 +149,18 @@ class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase
     suspend fun ensureRemote(dto: IssueDto, inLibrary: Boolean = false): SavedIssue {
         val existing = dao.byMetronId(dto.id)
         if (existing != null) {
-            dao.fillRemoteMetadata(existing.id, dto.series?.id, dto.image, dto.desc)
+            if (db != null) db.withTransaction {
+                dao.byId(existing.id)?.let { dao.update(it.withMetadata(dto)) }
+            } else dao.fillRemoteMetadata(existing.id, dto.series?.id, dto.image, dto.desc)
             if (inLibrary && !existing.inLibrary) dao.setInLibrary(existing.id, true, System.currentTimeMillis())
             return dao.byMetronId(dto.id) ?: existing
         }
         val issue = SavedIssue(source = SourceType.METRON, metronId = dto.id,
-            title = dto.issue ?: dto.series?.name ?: "Issue #${dto.number.orEmpty()}",
+            title = dto.officialTitle() ?: "",
             series = dto.series?.name.orEmpty(), number = dto.number.orEmpty(),
             year = dto.coverDate?.take(4)?.toIntOrNull(), image = dto.image,
-            description = dto.desc, publisher = dto.series?.publisher?.name, inLibrary = inLibrary,
-            metronSeriesId = dto.series?.id)
+            description = dto.desc, publisher = dto.publisher?.name ?: dto.series?.publisher?.name, inLibrary = inLibrary,
+            metronSeriesId = dto.series?.id?.takeIf { it > 0 }, volume = dto.series?.volume, publicationDate = dto.coverDate)
         val inserted = dao.insert(issue)
         return if (inserted == -1L) dao.byMetronId(dto.id) ?: issue else issue
     }

@@ -16,7 +16,8 @@ data class SavedSeries(
     val issueCount: Int? = null,
     val savedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "1") val inLibrary: Boolean = true,
-    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
+    val volume: Int? = null
 )
 
 @Entity(tableName = "sagas")

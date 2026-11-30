@@ -121,7 +121,7 @@ import com.lucafilippi.panelpath.data.*
                     Row(Modifier.fillMaxWidth().clickable { expanded[entry.id] = expanded[entry.id] != true }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         CoverArt(parent?.image ?: single?.image, parent?.title ?: single?.title ?: "Issue", Modifier.size(54.dp, 70.dp))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(parent?.title ?: single?.title ?: "Unavailable entry", fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(parent?.title?.seriesLabel() ?: single?.title?.issueLabel() ?: "Unavailable entry", fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text("${parent?.year ?: single?.year ?: ""} · $completed / $total issues read", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                             PanelProgress(if (total == 0) 0f else completed.toFloat() / total, Modifier.fillMaxWidth().padding(top = 6.dp))
                         }

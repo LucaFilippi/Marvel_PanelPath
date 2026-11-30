@@ -50,6 +50,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
@@ -77,7 +78,13 @@ enum class MembershipMode { ALL, SELECTED, RANGE }
 
 class PanelViewModel(app: Application) : AndroidViewModel(app) {
     private val token = TokenStore(app)
-    private val profileRepo = ProfileRepository(app)
+    private val appDb = PanelDatabase.get(app)
+    private val preferences = AppPreferences(app, appDb)
+    val libraryPreferences = preferences.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BackupPreferences())
+    val backupFiles = BackupFiles(app, BackupRepository(appDb, BuildConfig.VERSION_NAME))
+    fun updateLibraryPreferences(transform: (BackupPreferences) -> BackupPreferences) = viewModelScope.launch { preferences.update(transform) }
+    suspend fun initializeBackupPreferences() = preferences.initialize()
+    val metadataProgress = MutableStateFlow<MetadataProgress?>(null)
     private val library = LibraryRepository(PanelDatabase.get(app).issues(), PanelDatabase.get(app))
     private val sagaRepo = SagaRepository(PanelDatabase.get(app))
     private val readingLog = ReadingLogRepository(PanelDatabase.get(app))
@@ -103,7 +110,10 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun deleteReadingGoal(id: String) = viewModelScope.launch { readingLog.deleteGoal(id) }
     private val metron = MetronRepository(token)
-    val profile = profileRepo.profile.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    private val metadataRepair = MetadataRepair(appDb, metron::seriesDetail, metron::issue)
+    val profile = preferences.values.map { value ->
+        value.profileId?.let { LocalProfile(it, value.profileName.orEmpty(), value.profileCreated ?: 0) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val issues = library.issues.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val savedSeries = sagaRepo.series.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val sagas = sagaRepo.sagas.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -129,14 +139,30 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     private var seriesId = 0
     private var issuePage = 0
 
+    init { if (hasToken.value) repairMetadata(false) }
+
+    fun repairMetadata(manual: Boolean = true) = viewModelScope.launch {
+        if (!hasToken.value) {
+            if (manual) metadataProgress.value = MetadataProgress(0, 0, 0, 0, false, "Configure the Metron token and try again.")
+            return@launch
+        }
+        try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            metadataRepair.run(manual) { metadataProgress.value = it }
+        } } catch (ex: kotlinx.coroutines.CancellationException) { throw ex }
+        catch (_: Exception) {
+            metadataProgress.value = (metadataProgress.value ?: MetadataProgress(0, 0, 0, 0, false))
+                .copy(running = false, warning = "Metadata repair could not finish. Try again later.")
+        }
+    }
+
     fun clearMessage() { message.value = null }
-    fun createProfile(name: String, onDone: () -> Unit) = viewModelScope.launch { if (name.isBlank()) { message.value = "Enter a profile name."; return@launch }; profileRepo.create(name); onDone() }
-    fun rename(name: String) = viewModelScope.launch { if (name.isNotBlank()) profileRepo.rename(name) }
+    fun createProfile(name: String, onDone: () -> Unit) = viewModelScope.launch { if (name.isBlank()) { message.value = "Enter a profile name."; return@launch }; preferences.create(name.trim()); onDone() }
+    fun rename(name: String) = viewModelScope.launch { if (name.isNotBlank()) preferences.update { it.copy(profileName = name.trim()) } }
     fun validateToken(candidate: String, onSuccess: () -> Unit = {}) = viewModelScope.launch {
         if (candidate.isBlank()) { message.value = "Paste a Metron token first."; return@launch }
         busy.value = true
         when (val result = metron.validate(candidate.trim())) {
-            is ApiResult.Success -> { token.save(candidate.trim()); hasToken.value = true; message.value = "Metron token validated and saved."; onSuccess() }
+            is ApiResult.Success -> { token.save(candidate.trim()); hasToken.value = true; message.value = "Metron token validated and saved."; repairMetadata(false); onSuccess() }
             is ApiResult.Failure -> message.value = result.message
         }
         busy.value = false
@@ -231,12 +257,14 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         busy.value = false
     }
     fun saveMetron(issue: IssueDto, onDone: () -> Unit) = viewModelScope.launch {
-        library.ensureRemote(issue, true)
+        val saved = library.ensureRemote(issue, true)
+        if (saved.title.validTitle() == null || saved.series.validTitle() == null) repairMetadata(false)
         message.value = "Issue saved to your library."
         onDone()
     }
     fun saveSeries(dto: SeriesDto, cover: String? = null) = viewModelScope.launch {
         sagaRepo.saveSeries(dto, cover ?: seriesIssues.value.firstOrNull()?.image)
+        if (dto.series.validTitle() == null || dto.volume == null) repairMetadata(false)
         message.value = "Series saved to your library."
     }
     fun removeSeries(series: SavedSeries, onDone: () -> Unit) = viewModelScope.launch { sagaRepo.removeSeries(series); onDone() }
@@ -330,7 +358,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         }
     }) { padding ->
         NavHost(navController = nav, startDestination = "home", modifier = Modifier.padding(padding)) {
-            composable("home") { if (profile == null) WelcomeScreen(vm) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
+            composable("home") { if (profile == null) WelcomeScreen(vm, { nav.navigate("backup") }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
             composable("library") { LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
             composable("queue") { ReadingQueueScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
             composable("history") { ReadingHistoryScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
@@ -360,7 +388,8 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
             }
             composable("ratings") { SeriesRatingsScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
             composable("dashboard") { DashboardScreen(vm, { nav.navigate("series/$it") }, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
-            composable("settings") { SettingsV2Screen(vm) { nav.popBackStack() } }
+            composable("backup") { BackupScreen(vm) { nav.popBackStack() } }
+            composable("settings") { SettingsV2Screen(vm, { nav.navigate("backup") }) { nav.popBackStack() } }
         }
     }
 }
@@ -372,7 +401,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") } })
 }
 
-@Composable private fun WelcomeScreen(vm: PanelViewModel, onDone: () -> Unit) {
+@Composable private fun WelcomeScreen(vm: PanelViewModel, onBackup: () -> Unit, onDone: () -> Unit) {
     var name by remember { mutableStateOf("") }; var token by remember { mutableStateOf("") }
     val busy by vm.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -386,6 +415,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         TokenInput(token, { token = it })
         Button(onClick = { vm.validateToken(token) { vm.createProfile(name, onDone) } }, enabled = !busy && name.isNotBlank() && token.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Validating…" else "Validate token and continue") }
         TextButton(onClick = { vm.createProfile(name, onDone) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Continue offline") }
+        TextButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) { Text("Import Backup") }
         Spacer(Modifier.height(18.dp))
     }
 }
@@ -415,7 +445,7 @@ internal fun ReadingStatus.label() = when (this) { ReadingStatus.WANT_TO_READ ->
             if (image != null) AsyncImage(model = image, contentDescription = "Cover", modifier = Modifier.size(64.dp, 86.dp))
             else Box(Modifier.size(64.dp, 86.dp).background(dark), contentAlignment = Alignment.Center) { Text("▤", color = red) }
             Spacer(Modifier.width(12.dp))
-            Column { Text(title, style = MaterialTheme.typography.titleMedium); if (series.isNotBlank()) Text(series, color = Color.LightGray); if (number.isNotBlank()) Text("#$number"); Text(subtitle, color = red) }
+            Column { Text(title.issueLabel(), style = MaterialTheme.typography.titleMedium); if (series.isNotBlank()) Text(series.validTitle().orEmpty(), color = Color.LightGray); if (number.isNotBlank()) Text("#$number"); Text(subtitle, color = red) }
         }
     }
 }
@@ -515,7 +545,7 @@ internal fun ReadingStatus.label() = when (this) { ReadingStatus.WANT_TO_READ ->
         Button(onClick = { vm.validateToken(token) { token = "" } }, enabled = token.isNotBlank() && !busy) { Text(if (hasToken) "Validate and replace" else "Validate and save") }
         if (hasToken) { OutlinedButton(onClick = vm::testToken, enabled = !busy) { Text("Test connection") }; TextButton(onClick = vm::removeToken) { Text("Remove token") } }
         HorizontalDivider()
-        Text("PanelPath 0.5.0")
+        Text("PanelPath ${BuildConfig.VERSION_NAME}")
         Text("Comic metadata provided by the Metron Comic Book Database.")
         TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://metron.cloud/docs/"))) }) { Text("Metron API documentation") }
     }
