@@ -46,7 +46,10 @@ class PanelDatabaseTest {
         assertEquals(CatalogLinks(metron = 42), issue.catalogLinks())
         assertEquals(5, issue.rating)
         assertEquals(ReadingStatus.COMPLETED, issue.status)
-        assertTrue(requireNotNull(migrated.sagas().seriesById("series")).favorite)
+        val legacySeries = requireNotNull(migrated.sagas().seriesById("series"))
+        assertTrue(legacySeries.favorite)
+        assertNull(legacySeries.source)
+        assertEquals("METRON", BackupRepository(migrated, "1.0.1-beta").snapshot().series.single().source)
         assertEquals("Reader", migrated.backup().preferences()?.profileName)
         migrated.close()
         database = null

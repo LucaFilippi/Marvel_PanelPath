@@ -29,7 +29,7 @@
     <string name="tutorial_complete">Ready to read</string>
     <string name="tutorial_complete_detail">Start with a comic in your library or use Search to find one. You can restart the tutorial from Settings anytime.</string>
     <string name="beta_version">PanelPath — Beta 1.0.1</string>
-    <string name="beta_details">This is the first public test version. Features may change during development.</string>
+    <string name="beta_details">This public beta adds multiple data providers. Features may change during development.</string>
     <string name="want_to_read">Want to read</string>
     <string name="in_reading">Reading</string>
     <string name="favorites">Favorites</string>

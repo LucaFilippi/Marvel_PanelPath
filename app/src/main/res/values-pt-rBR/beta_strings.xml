@@ -29,7 +29,7 @@
     <string name="tutorial_complete">Tudo pronto para ler</string>
     <string name="tutorial_complete_detail">Abra um quadrinho na biblioteca ou use a Busca para encontrar um. Você pode refazer o tutorial nas Configurações quando quiser.</string>
     <string name="beta_version">PanelPath — Beta 1.0.1</string>
-    <string name="beta_details">Esta é a primeira versão pública de testes. Os recursos podem mudar durante o desenvolvimento.</string>
+    <string name="beta_details">Esta beta pública adiciona novos provedores de dados. Os recursos podem mudar durante o desenvolvimento.</string>
     <string name="want_to_read">Quero ler</string>
     <string name="in_reading">Lendo</string>
     <string name="favorites">Favoritos</string>

@@ -29,7 +29,7 @@ internal fun SavedIssue.addCatalogLinks(links: CatalogLinks) = catalogLinks().ad
 
 internal fun SavedSeries.addCatalogLinks(links: CatalogLinks) = catalogLinks().adding(links).let {
     copy(linkedMetronId = it.metron, gcdId = it.gcd, comicVineId = it.comicVine,
-        source = source ?: ComicProvider.fromKey(metronId)?.source)
+        source = source ?: ComicProvider.fromKey(metronId)?.source?.name)
 }
 
 internal fun SavedIssue.matchesCatalogId(key: Int) = key in catalogLinks().keys()

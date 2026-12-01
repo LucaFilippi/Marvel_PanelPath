@@ -21,7 +21,7 @@ data class SavedSeries(
     val linkedMetronId: Int? = null,
     val gcdId: Int? = null,
     val comicVineId: Int? = null,
-    val source: SourceType? = null
+    val source: String? = null
 )
 
 @Entity(tableName = "sagas")

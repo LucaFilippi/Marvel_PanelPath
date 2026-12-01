@@ -76,7 +76,10 @@ internal fun validateBackup(data: PanelBackup) {
                 (provider == ComicProvider.METRON && issue.source == SourceType.MANUAL)) &&
                 (issue.metronSeriesId == null || ComicProvider.fromKey(issue.metronSeriesId) != null) &&
                 issue.catalogLinks().valid()
-        } && data.series.all { ComicProvider.fromKey(it.metronId) != null && it.catalogLinks().valid() }) {
+        } && data.series.all { series ->
+            val provider = ComicProvider.fromKey(series.metronId)
+            provider != null && (series.source == null || series.source == provider.source.name) && series.catalogLinks().valid()
+        }) {
             "Invalid catalog identifiers."
         }
     }
