@@ -7,8 +7,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -73,13 +78,19 @@ import java.time.format.DateTimeFormatter
         vm.repairMetadata(false)
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) { Text("Back") }
-        Text("Data & Backup", style = MaterialTheme.typography.headlineLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+            Text("Data & Backup", style = MaterialTheme.typography.headlineLarge)
+        }
         AnalyticsCard("Export") {
             Text("Backups contain your personal reading data and preferences. Metron credentials are excluded.")
-            TextButton(enabled = !busy, onClick = { full.launch(BackupExport.FULL.filename) }) { Text("Export Full Backup (JSON)") }
-            TextButton(enabled = !busy, onClick = { readings.launch(BackupExport.READINGS.filename) }) { Text("Export Reading Data (CSV)") }
-            TextButton(enabled = !busy, onClick = { statistics.launch(BackupExport.STATISTICS.filename) }) { Text("Export Reading Statistics (CSV)") }
+            FilledTonalButton(enabled = !busy, onClick = { full.launch(BackupExport.FULL.filename) }) {
+                Icon(Icons.Outlined.FileDownload, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Export Full Backup (JSON)")
+            }
+            OutlinedButton(enabled = !busy, onClick = { readings.launch(BackupExport.READINGS.filename) }) { Text("Export Reading Data (CSV)") }
+            OutlinedButton(enabled = !busy, onClick = { statistics.launch(BackupExport.STATISTICS.filename) }) { Text("Export Reading Statistics (CSV)") }
             val date = lastSuccess?.let {
                 Instant.parse(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
             }
@@ -95,7 +106,12 @@ import java.time.format.DateTimeFormatter
             }
         }
         AnalyticsCard("Import") {
-            TextButton(enabled = !busy, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Import Backup") }
+            Button(enabled = !busy, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                colors = panelActionColors()) {
+                Icon(Icons.Outlined.FileUpload, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Import Backup")
+            }
             if (hasSafety) TextButton(enabled = !busy, onClick = {
                 perform("Could not open the safety copy.") { pending = files.readSafetyCopy() }
             }) { Text("Open Pre-Restore Safety Copy") }
@@ -106,7 +122,7 @@ import java.time.format.DateTimeFormatter
     pending?.let { data ->
         if (confirmRestore) AlertDialog(onDismissRequest = { if (!busy) confirmRestore = false }, title = { Text("Replace local data?") },
             text = { Text("PanelPath will save a local safety copy before replacing the library, history, sagas and preferences.\n\n${data.summary()}") },
-            confirmButton = { TextButton(enabled = !busy, onClick = { import(data, true) }) { Text("Restore Backup") } },
+            confirmButton = { TextButton(enabled = !busy, onClick = { import(data, true) }) { Text("Restore Backup", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(enabled = !busy, onClick = { confirmRestore = false }) { Text("Back") } })
         else AlertDialog(onDismissRequest = { if (!busy) pending = null }, title = { Text("PanelPath backup") },
             text = { Text("${data.summary()}\nExported ${data.exportedAt}\n\nMerge keeps existing records when their IDs match. Restore replaces local reading data.") },

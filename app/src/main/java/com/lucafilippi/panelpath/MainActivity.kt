@@ -6,12 +6,19 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.room.withTransaction
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -29,9 +36,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -57,21 +70,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-private val red = Color(0xFFE85454)
-private val dark = Color(0xFF141416)
-private val panel = Color(0xFF242428)
-
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent {
-        MaterialTheme(colorScheme = darkColorScheme(primary = PanelPalette.accent, background = PanelPalette.background,
-            surface = PanelPalette.surface, onBackground = Color.White, onSurface = Color.White)) {
-            var opening by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) { delay(900); opening = false }
-            if (opening) Image(painterResource(R.drawable.panelpath_cover), "PanelPath — Every Story Has a Path",
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else PanelPathApp()
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        setContent {
+            PanelTheme {
+                var opening by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) { delay(900); opening = false }
+                if (opening) Image(painterResource(R.drawable.panelpath_cover), "PanelPath — Every Story Has a Path",
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else PanelPathApp()
+            }
         }
-    } }
+    }
 }
 
 enum class MembershipMode { ALL, SELECTED, RANGE }
@@ -346,18 +361,58 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                 Triple("dashboard", "Dashboard", Icons.Outlined.BarChart),
                 Triple("search", "Search", Icons.Outlined.Search)
             )
-            Row(Modifier.fillMaxWidth().background(PanelPalette.background).navigationBarsPadding().padding(top = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                destinations.forEach { (destination, label, icon) ->
-                    val selected = route == destination || (destination == "library" && route == "home") || (destination == "search" && route.startsWith("search"))
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable { nav.navigate(destination) { popUpTo("home"); launchSingleTop = true; restoreState = true } }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(icon, contentDescription = label, tint = if (selected) PanelPalette.accent else PanelPalette.muted, modifier = Modifier.size(24.dp))
-                        Text(label, color = if (selected) PanelPalette.accent else PanelPalette.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            val selectedDestination = when {
+                route == "home" -> "library"
+                route.startsWith("search") -> "search"
+                else -> route
+            }
+            val compactLabels = LocalDensity.current.fontScale >= 1.6f
+            Column(Modifier.background(PanelPalette.surface)) {
+                HorizontalDivider(color = PanelPalette.border)
+                if (compactLabels) {
+                    destinations.find { it.first == selectedDestination }?.let { (_, label) ->
+                        Text(label, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)
+                            .clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = PanelPalette.ink)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                )).selectableGroup().padding(vertical = 4.dp)) {
+                    destinations.forEach { (destination, label, icon) ->
+                        val selected = destination == selectedDestination
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 52.dp).clip(PanelShape.control)
+                                .selectable(selected = selected, role = Role.Tab) {
+                                    nav.navigate(destination) { popUpTo("home"); launchSingleTop = true; restoreState = true }
+                                }.semantics { if (compactLabels) contentDescription = label }
+                                .padding(horizontal = 3.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = if (compactLabels) Arrangement.Center else Arrangement.spacedBy(2.dp)
+                        ) {
+                            Box(
+                                Modifier.size(44.dp, 28.dp).clip(PanelShape.control)
+                                    .background(if (selected) PanelPalette.editorial else Color.Transparent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(icon, contentDescription = null, tint = if (selected) PanelPalette.accent else PanelPalette.muted, modifier = Modifier.size(21.dp))
+                            }
+                            if (!compactLabels) {
+                                Text(label, color = if (selected) PanelPalette.ink else PanelPalette.muted,
+                                    style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                            }
+                        }
                     }
                 }
             }
         }
     }) { padding ->
-        NavHost(navController = nav, startDestination = "home", modifier = Modifier.padding(padding)) {
+        NavHost(
+            navController = nav,
+            startDestination = "home",
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
+            enterTransition = { fadeIn(tween(170)) },
+            exitTransition = { fadeOut(tween(120)) }
+        ) {
             composable("home") { if (profile == null) WelcomeScreen(vm, { nav.navigate("backup") }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
             composable("library") { LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
             composable("queue") { ReadingQueueScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
@@ -440,12 +495,18 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
 internal fun ReadingStatus.label() = when (this) { ReadingStatus.WANT_TO_READ -> "Want to Read"; ReadingStatus.READING -> "Reading"; ReadingStatus.COMPLETED -> "Completed" }
 
 @Composable internal fun IssueCard(title: String, series: String, number: String, image: String?, subtitle: String, onClick: () -> Unit) {
-    Card(onClick = onClick, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (image != null) AsyncImage(model = image, contentDescription = "Cover", modifier = Modifier.size(64.dp, 86.dp))
-            else Box(Modifier.size(64.dp, 86.dp).background(dark), contentAlignment = Alignment.Center) { Text("▤", color = red) }
-            Spacer(Modifier.width(12.dp))
-            Column { Text(title.issueLabel(), style = MaterialTheme.typography.titleMedium); if (series.isNotBlank()) Text(series.validTitle().orEmpty(), color = Color.LightGray); if (number.isNotBlank()) Text("#$number"); Text(subtitle, color = red) }
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, PanelPalette.border),
+        colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CoverArt(image, title, Modifier.size(58.dp, 84.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title.issueLabel(), style = MaterialTheme.typography.titleMedium)
+                val context = listOfNotNull(series.validTitle(), number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
+                if (context.isNotEmpty()) Text(context, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                Text(subtitle, color = if (subtitle == ReadingStatus.COMPLETED.label()) PanelPalette.success else PanelPalette.accent,
+                    style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }
@@ -463,8 +524,32 @@ internal fun ReadingStatus.label() = when (this) { ReadingStatus.WANT_TO_READ ->
     }
 }
 
-@Composable internal fun StatusPicker(current: ReadingStatus, onPick: (ReadingStatus) -> Unit) {
-    Column { Text("Reading status"); ReadingStatus.entries.forEach { status -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(current == status, onClick = { onPick(status) }); Text(status.label()) } } }
+@Composable internal fun StatusPicker(current: ReadingStatus, showLabel: Boolean = true, onPick: (ReadingStatus) -> Unit) {
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (showLabel) Text("Reading status", style = MaterialTheme.typography.labelLarge, color = PanelPalette.muted)
+        ReadingStatus.entries.forEach { status ->
+            val selected = current == status
+            val complete = status == ReadingStatus.COMPLETED
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(PanelShape.control)
+                    .background(when {
+                        selected && complete -> PanelPalette.success.copy(alpha = .13f)
+                        selected -> PanelPalette.editorial
+                        else -> PanelPalette.raised
+                    })
+                    .selectable(selected = selected, role = Role.RadioButton) { onPick(status) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                RadioButton(selected, onClick = null, colors = RadioButtonDefaults.colors(
+                    selectedColor = if (complete) PanelPalette.success else PanelPalette.accent
+                ))
+                Text(status.label(), style = MaterialTheme.typography.labelLarge,
+                    color = if (selected && complete) PanelPalette.success else PanelPalette.ink)
+            }
+        }
+    }
 }
 
 @Composable private fun SavedDetails(vm: PanelViewModel, id: String, onDone: () -> Unit) {

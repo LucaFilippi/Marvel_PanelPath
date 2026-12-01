@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — The Visual Update
+
+- Redesigned Reading Analytics and the collection dashboard with editorial KPI cards, clearer charts, and a visual collection progress meter.
+- Introduced a shared visual system for typography, colors, surfaces, covers, and reading progress.
+- Refined the library, comic and series details, saga journeys, search, settings, and navigation.
+
 ## 0.5.1 — Data Portability & Metadata Fixes
 
 ### New Features

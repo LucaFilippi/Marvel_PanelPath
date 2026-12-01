@@ -5,7 +5,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -14,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,14 +59,15 @@ private fun Double.stars() = String.format(Locale.getDefault(), "%.1f", this)
         if (shown.isEmpty()) Text(if (filter == "Rated") "Rate your first comic to build your collection." else "No series match this filter.", color = PanelPalette.muted, modifier = Modifier.padding(top = 24.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             items(shown, key = { it.key }) { group ->
-                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
+                Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
                     Column {
                         Row(Modifier.fillMaxWidth().clickable { expanded[group.key] = expanded[group.key] != true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             CoverArt(group.cover, group.title, Modifier.size(58.dp, 78.dp))
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(group.title + (group.year?.let { " ($it)" } ?: ""), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(group.average?.let { "Average ${it.stars()} / 5" } ?: "Not Rated", color = PanelPalette.accent)
+                                Text(group.average?.let { "Average ${it.stars()} / 5" } ?: "Not Rated",
+                                    color = if (group.average != null) PanelPalette.gold else PanelPalette.muted)
                                 Text("${group.rated.size} of ${group.knownCount ?: group.issues.size} issues rated · ${if (group.knownCount != null && group.completed >= group.knownCount) "Completed" else "${group.completed} read"}", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                             }
                             Icon(if (expanded[group.key] == true) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = if (expanded[group.key] == true) "Collapse" else "Expand")
@@ -106,32 +107,45 @@ private fun Double.stars() = String.format(Locale.getDefault(), "%.1f", this)
     var selectedYear by remember { mutableStateOf<Int?>(null) }
     var requireThree by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { PanelHeader("Dashboard", "Your reading journey, in numbers.", onSettings) }
+        item { PanelHeader("Collection Insights", "", onSettings) }
+        item { FeaturedMetric("Issues Read", data.issuesRead.toString()) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Metric("Issues Read", data.issuesRead.toString(), Modifier.weight(1f))
-                    Metric("Library Series", data.librarySeries.toString(), Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Metric("Average Rating", data.averageRating?.let { "${it.stars()} / 5" } ?: "—", Modifier.weight(1f))
-                    Metric("Completed Sagas", data.completedSagas.toString(), Modifier.weight(1f))
-                }
+                AnalyticsMetrics(listOf(
+                    "Library Series" to data.librarySeries.toString(),
+                    "Average Rating" to (data.averageRating?.let { "${it.stars()} / 5" } ?: "—"),
+                    "Completed Sagas" to data.completedSagas.toString()
+                ))
                 Text("${data.ratedIssues} rated · ${data.readingIssues} reading · ${data.activeSagas} active sagas", color = PanelPalette.muted)
-                if (data.libraryIssues > 0) Text("Library issue completion: ${issues.count { it.inLibrary && it.status == ReadingStatus.COMPLETED } * 100 / data.libraryIssues}%", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (data.libraryIssues > 0) item {
+            val percent = issues.count { it.inLibrary && it.status == ReadingStatus.COMPLETED } * 100 / data.libraryIssues
+            AnalyticsCard("Library issue completion") {
+                Text("$percent%", style = metricType, color = PanelPalette.success)
+                PanelProgress(percent / 100f, Modifier.fillMaxWidth(), tint = PanelPalette.success)
             }
         }
         if (data.issuesRead == 0) item { Text("Start reading to see your journey take shape.", color = PanelPalette.muted) }
         item {
-            InsightCard("Average rating by publication year") {
+            AnalyticsCard("Average rating by publication year") {
                 if (data.byYear.isEmpty()) Text("Rate an issue with a publication year to see this chart.", color = PanelPalette.muted)
                 else {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-                        data.byYear.forEach { point ->
-                            Column(Modifier.width(54.dp).clickable { selectedYear = point.year }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(point.average.stars(), style = MaterialTheme.typography.labelSmall)
-                                Box(Modifier.width(28.dp).height((point.average * 26).dp).background(PanelPalette.accent, RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp)))
-                                Text(point.year.toString(), style = MaterialTheme.typography.labelSmall)
+                    val yearWidth = 58.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+                    androidx.compose.foundation.lazy.LazyRow(
+                        Modifier.fillMaxWidth().clip(PanelShape.control).background(PanelPalette.background)
+                    ) {
+                        items(data.byYear, key = { it.year }) { point ->
+                            val selected = selectedYear == point.year
+                            Column(
+                                Modifier.width(yearWidth).background(if (selected) PanelPalette.raised else Color.Transparent)
+                                    .clickable { selectedYear = point.year },
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(point.average.stars(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 7.dp))
+                                ChartMark((point.average / 5).toFloat(), tint = PanelPalette.gold)
+                                Text(point.year.toString(), style = MaterialTheme.typography.labelSmall, color = PanelPalette.muted,
+                                    modifier = Modifier.padding(vertical = 8.dp))
                             }
                         }
                     }
@@ -141,20 +155,16 @@ private fun Double.stars() = String.format(Locale.getDefault(), "%.1f", this)
             }
         }
         item {
-            InsightCard("Rating distribution · ${data.ratedIssues} issues") {
+            AnalyticsCard("Rating distribution · ${data.ratedIssues} issues") {
                 if (data.ratedIssues == 0) Text("Rate your first comic to unlock rating insights.", color = PanelPalette.muted)
                 else (0..5).forEach { rating ->
                     val count = data.distribution[rating] ?: 0
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$rating ★", Modifier.width(42.dp))
-                        PanelProgress(count.toFloat() / data.ratedIssues, Modifier.weight(1f))
-                        Text(" $count", Modifier.width(35.dp))
-                    }
+                    AnalyticsBar("$rating ★", count.toString(), count.toFloat() / data.ratedIssues, PanelPalette.gold)
                 }
             }
         }
         item {
-            InsightCard("Top rated series") {
+            AnalyticsCard("Top rated series") {
                 FilterChip(requireThree, onClick = { requireThree = !requireThree }, label = { Text("At least 3 rated issues") })
                 val ranked = data.topSeries.filter { !requireThree || it.rated.size >= 3 }
                 if (ranked.isEmpty()) Text(if (requireThree) "No series have three rated issues yet." else "Rate issues to discover your favorite series.", color = PanelPalette.muted)
@@ -163,25 +173,31 @@ private fun Double.stars() = String.format(Locale.getDefault(), "%.1f", this)
                         Text("${index + 1}.", Modifier.width(25.dp))
                         CoverArt(group.cover, group.title, Modifier.size(36.dp, 48.dp))
                         Text(group.title, Modifier.weight(1f).padding(start = 9.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${group.average?.stars()} ★ · ${group.rated.size}", style = MaterialTheme.typography.bodySmall)
+                        Text("${group.average?.stars()} ★ · ${group.rated.size}", color = PanelPalette.gold, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
         item {
-            InsightCard("Favorite publication eras") {
+            AnalyticsCard("Favorite publication eras") {
                 if (data.byDecade.isEmpty()) Text("Publication eras appear after rating dated issues.", color = PanelPalette.muted)
                 else data.byDecade.forEach { era -> Text("${era.decade}s  ·  ${era.average.stars()} / 5  ·  ${era.count} rated") }
             }
         }
         item {
-            InsightCard("Reading activity") {
+            AnalyticsCard("Reading activity") {
                 if (data.byMonth.isEmpty()) Text("Monthly activity appears as you complete issues. Existing records without dates cannot be placed on a timeline.", color = PanelPalette.muted)
                 else {
                     var running = 0
                     data.byMonth.forEach { month ->
                         running += month.count
-                        Text("${month.year}-${month.month.toString().padStart(2, '0')}  ·  ${month.count} read  ·  $running total")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("${month.year}-${month.month.toString().padStart(2, '0')}", Modifier.weight(1f),
+                                style = MaterialTheme.typography.labelLarge)
+                            Text("${month.count} read · $running total", Modifier.weight(1f),
+                                color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        HorizontalDivider(color = PanelPalette.border)
                     }
                 }
                 if (data.missingCompletionDates > 0) Text("${data.missingCompletionDates} older completed issues have no completion date.", color = PanelPalette.muted)
@@ -189,27 +205,14 @@ private fun Double.stars() = String.format(Locale.getDefault(), "%.1f", this)
                     .sortedByDescending { it.completedAt }.take(5)
                 if (recent.isNotEmpty()) {
                     Text("Recently read", fontWeight = FontWeight.Bold)
-                    recent.forEach { Text("#${it.number.ifBlank { "?" }} ${it.series.ifBlank { it.title }}", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    recent.forEach { issue ->
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CoverArt(issue.image, issue.title, Modifier.size(32.dp, 44.dp))
+                            Text("#${issue.number.ifBlank { "?" }} ${issue.series.ifBlank { issue.title }}", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
-        }
-    }
-}
-
-@Composable private fun Metric(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.padding(14.dp)) {
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PanelPalette.accent)
-            Text(label, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted)
-        }
-    }
-}
-
-@Composable private fun InsightCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            content()
         }
     }
 }

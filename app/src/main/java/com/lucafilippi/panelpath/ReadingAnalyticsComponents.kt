@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.lucafilippi.panelpath
 
 import androidx.compose.foundation.*
@@ -8,16 +10,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.lucafilippi.panelpath.data.*
 import java.time.*
@@ -26,35 +32,74 @@ import java.util.UUID
 internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.1f", this)
 
 @Composable internal fun AnalyticsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = PanelPalette.surface),
+        shape = PanelShape.card,
+        border = BorderStroke(1.dp, PanelPalette.border)
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
             content()
         }
     }
 }
+
+@Composable internal fun FeaturedMetric(
+    label: String,
+    value: String,
+    detail: String? = null
+) {
+    EditorialPanel {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = PanelPalette.accent)
+            Text(value, style = MaterialTheme.typography.displaySmall, color = PanelPalette.ink)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
+        }
+    }
+}
+
 @Composable internal fun AnalyticsMetrics(values: List<Pair<String, String>>) {
+    val columns = if (LocalDensity.current.fontScale >= 1.6f) 1 else 2
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        values.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        values.chunked(columns).forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (name, value) ->
-                    Card(Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(value, color = PanelPalette.accent, style = MaterialTheme.typography.titleLarge)
-                            Text(name, style = MaterialTheme.typography.bodySmall)
+                    Card(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        colors = CardDefaults.cardColors(containerColor = PanelPalette.raised),
+                        border = BorderStroke(1.dp, PanelPalette.border)
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(name, style = MaterialTheme.typography.labelMedium, color = PanelPalette.muted)
+                            Text(value, color = PanelPalette.ink,
+                                style = if (value.any(Char::isDigit)) metricType else MaterialTheme.typography.titleMedium)
                         }
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+                if (row.size < columns) Spacer(Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable internal fun AnalyticsBar(label: String, value: String, fraction: Float, tint: Color = PanelPalette.brand) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = PanelPalette.muted)
+            Text(value, style = MaterialTheme.typography.labelLarge)
+        }
+        PanelProgress(fraction, Modifier.fillMaxWidth(), tint)
     }
 }
 @Composable internal fun <T> AnalyticsChoice(label: String, selected: T, options: List<T>, name: (T) -> String, onSelect: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }) { Text("$label: ${name(selected)}") }
-        DropdownMenu(expanded, { expanded = false }, modifier = Modifier.heightIn(max = 320.dp)) {
+        OutlinedButton(onClick = { expanded = true }, shape = PanelShape.control) {
+            Text("$label: ${name(selected)}", color = PanelPalette.ink)
+        }
+        DropdownMenu(expanded, { expanded = false }, modifier = Modifier.heightIn(max = 320.dp),
+            containerColor = PanelPalette.raised) {
             options.forEach { option -> DropdownMenuItem(text = { Text(name(option)) }, onClick = { expanded = false; onSelect(option) }) }
         }
     }
@@ -68,29 +113,64 @@ internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.
         if (points.isEmpty()) Text("Sem dados neste período.")
         val state = rememberLazyListState()
         val scope = rememberCoroutineScope()
+        val minPointWidth = 90.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         LaunchedEffect(title, points.lastOrNull()?.date) { if (points.isNotEmpty()) state.scrollToItem((points.lastIndex - 2).coerceAtLeast(0)) }
-        Row {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(enabled = points.isNotEmpty(), onClick = { scope.launch { state.scrollToItem(0) } }) { Text("Início") }
             TextButton(enabled = points.isNotEmpty(), onClick = { scope.launch { state.scrollToItem((points.lastIndex - 2).coerceAtLeast(0)) } }) { Text("Mais recentes") }
         }
-        LazyRow(state = state) {
-            itemsIndexed(points, key = { _, point -> point.date.toString() }) { index, point ->
-                Column(Modifier.width(90.dp).clickable { onSelect(point) }
-                    .semantics { contentDescription = "${point.date}: ${point.value.display()} leituras. Ver detalhes" }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(point.value.display(), style = MaterialTheme.typography.labelSmall)
-                    if (line) {
-                        val previous = points.getOrNull(index - 1)?.value ?: point.value
-                        Canvas(Modifier.fillMaxWidth().height(100.dp)) {
-                            val y = size.height * (1 - point.value / max).toFloat()
-                            drawLine(PanelPalette.accent, Offset(0f, size.height * (1 - previous / max).toFloat()), Offset(size.width, y), 3.dp.toPx())
-                            drawCircle(PanelPalette.accent, 4.dp.toPx(), Offset(size.width - 5.dp.toPx(), y))
-                        }
-                    } else Box(Modifier.height(100.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                        Box(Modifier.width(32.dp).height((point.value / max * 100).dp).background(PanelPalette.accent, RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
+        if (points.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth().clip(PanelShape.control).background(PanelPalette.background)) {
+            val pointWidth = maxOf(minPointWidth, maxWidth / points.size)
+            LazyRow(state = state, modifier = Modifier.fillMaxWidth()) {
+                itemsIndexed(points, key = { _, point -> point.date.toString() }) { index, point ->
+                    Column(Modifier.width(pointWidth).clickable { onSelect(point) }
+                        .semantics { contentDescription = "${point.date}: ${point.value.display()} leituras. Ver detalhes" },
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(point.value.display(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 7.dp))
+                        ChartMark(
+                            fraction = (point.value / max).toFloat(),
+                            previous = if (line) points.getOrNull(index - 1)?.let { (it.value / max).toFloat() } else null,
+                            next = if (line) points.getOrNull(index + 1)?.let { (it.value / max).toFloat() } else null,
+                            line = line
+                        )
+                        Text(point.date.toString(), style = MaterialTheme.typography.labelSmall, color = PanelPalette.muted,
+                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp))
                     }
-                    Text(point.date.toString(), style = MaterialTheme.typography.labelSmall)
                 }
             }
+        }
+    }
+}
+
+@Composable internal fun ChartMark(
+    fraction: Float,
+    previous: Float? = null,
+    next: Float? = null,
+    line: Boolean = false,
+    tint: Color = PanelPalette.accent
+) {
+    Canvas(Modifier.fillMaxWidth().height(114.dp)) {
+        val inset = 6.dp.toPx()
+        val bottom = size.height - inset
+        val plotHeight = bottom - inset
+        fun y(value: Float) = bottom - value.coerceIn(0f, 1f) * plotHeight
+        for (tick in 0..4) {
+            val gridY = y(tick / 4f)
+            drawLine(PanelPalette.border, Offset(0f, gridY), Offset(size.width, gridY), 1.dp.toPx())
+        }
+        val center = Offset(size.width / 2, y(fraction))
+        if (line) {
+            previous?.let { drawLine(tint, Offset(0f, (y(it) + center.y) / 2), center, 2.dp.toPx(), StrokeCap.Round) }
+            next?.let { drawLine(tint, center, Offset(size.width, (y(it) + center.y) / 2), 2.dp.toPx(), StrokeCap.Round) }
+            drawCircle(PanelPalette.ink, 3.dp.toPx(), center)
+        } else if (center.y < bottom) {
+            val barWidth = minOf(26.dp.toPx(), size.width / 2)
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(tint, tint.copy(alpha = .38f)), center.y, bottom),
+                topLeft = Offset(center.x - barWidth / 2, center.y),
+                size = Size(barWidth, bottom - center.y),
+                cornerRadius = CornerRadius(4.dp.toPx())
+            )
         }
     }
 }
@@ -143,7 +223,7 @@ internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.
     editing?.let { event -> ReadingEventEditor(vm, issues.values.toList(), events, editing = event, onDismiss = { editing = null }) }
     deleting?.let { event -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Excluir registro de leitura?") },
         text = { Text("As estatísticas e o progresso do quadrinho serão recalculados. O quadrinho continuará na biblioteca.") },
-        confirmButton = { TextButton(onClick = { vm.deleteReading(event.id); deleting = null }) { Text("Excluir") } },
+        confirmButton = { TextButton(onClick = { vm.deleteReading(event.id); deleting = null }) { Text("Excluir", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } }) }
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(events, key = { it.id }) { event ->
@@ -151,7 +231,7 @@ internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.
             Column {
                 if (issue != null) IssueCard(issue.title, issue.series, issue.number, issue.image,
                     "${event.readDate ?: event.readMonth ?: "Data desconhecida"} ${event.readTime.orEmpty()} · ${if (event.reread) "Releitura" else "Primeira leitura"}") { onIssue(issue.id) }
-                Row {
+                FlowRow {
                     TextButton(onClick = { editing = event }) { Text(if (event.readDate == null) "Completar data" else "Editar data") }
                     TextButton(onClick = { deleting = event }) { Text("Excluir registro") }
                 }

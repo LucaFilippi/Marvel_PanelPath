@@ -1,6 +1,6 @@
 # PanelPath
 
-**Your Comic Reading Companion** — a native Android app for tracking a personal comic reading library. Version **0.5.1** adds complete local backups, CSV exports, and library metadata repair. It does not display comic pages.
+**Your Comic Reading Companion** — a native Android app for tracking a personal comic reading library. Version **0.6.0 — The Visual Update** redesigns the reading and collection dashboards and brings a shared visual identity to the app. It does not display comic pages.
 
 ## Features
 
