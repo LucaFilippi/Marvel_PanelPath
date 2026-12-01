@@ -33,8 +33,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
@@ -203,27 +203,52 @@ import com.lucafilippi.panelpath.data.*
     }
 }
 
-@Composable internal fun SearchV2Screen(vm: PanelViewModel, onSeries: (Int) -> Unit, onIssue: (Int) -> Unit, onSettings: () -> Unit) {
+@Composable internal fun SearchV2Screen(
+    vm: PanelViewModel,
+    onSeries: (Int) -> Unit,
+    onIssue: (Int) -> Unit,
+    onSettings: () -> Unit,
+    onProviders: () -> Unit
+) {
     val strings = LocalContext.current.resources
-    val hasToken by vm.hasToken.collectAsStateWithLifecycle()
     val series by vm.searchResults.collectAsStateWithLifecycle()
     val issues by vm.issueSearchResults.collectAsStateWithLifecycle()
     val seriesNext by vm.searchHasNext.collectAsStateWithLifecycle()
     val issuesNext by vm.issueSearchHasNext.collectAsStateWithLifecycle()
     val savedSeries by vm.savedSeries.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
+    val busy by vm.searchBusy.collectAsStateWithLifecycle()
+    val query by vm.searchTerm.collectAsStateWithLifecycle()
+    val selection by vm.searchProvider.collectAsStateWithLifecycle()
+    val notice by vm.searchNotice.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
+    var showProviders by remember { mutableStateOf(false) }
+    val showSeries = tab != 2
+    val showIssues = tab != 1
+    val empty = (!showSeries || series.isEmpty()) && (!showIssues || issues.isEmpty())
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         PanelHeader(strings.getString(R.string.ui_discover), "", onSettings)
-        if (!hasToken) {
-            PanelNotice(strings.getString(R.string.ui_online_search_needs_your_personal_metron_token_your_library_))
-            Button(onClick = onSettings, colors = panelActionColors()) { Text(strings.getString(R.string.ui_configure_token)) }
-            return@Column
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { showProviders = true }) {
+                    Text(selection?.label ?: stringResource(R.string.provider_automatic))
+                }
+                DropdownMenu(showProviders, { showProviders = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.provider_automatic)) }, onClick = {
+                        vm.chooseSearchProvider(null); showProviders = false
+                    })
+                    ComicProvider.entries.forEach { provider ->
+                        DropdownMenuItem(text = { Text(provider.label) }, onClick = {
+                            vm.chooseSearchProvider(provider); showProviders = false
+                        })
+                    }
+                }
+            }
+            TextButton(onClick = onProviders) { Text(stringResource(R.string.provider_settings)) }
         }
-        OutlinedTextField(query, { query = it; vm.search(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+        OutlinedTextField(query, vm::search, modifier = Modifier.fillMaxWidth(), singleLine = true,
             placeholder = { Text(strings.getString(R.string.ui_search_series_or_issues)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { query = ""; vm.search("") }) { Icon(Icons.Outlined.Close, strings.getString(R.string.ui_clear_search)) } },
+            trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Outlined.Close, strings.getString(R.string.ui_clear_search)) } },
             shape = PanelShape.control, colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = PanelPalette.surface, unfocusedContainerColor = PanelPalette.surface))
         FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -231,31 +256,46 @@ import com.lucafilippi.panelpath.data.*
                 FilterChip(tab == index, onClick = { tab = index }, label = { Text(label) }, shape = PanelShape.control)
             }
         }
-        if (busy && (series.isNotEmpty() || issues.isNotEmpty())) LinearProgressIndicator(color = PanelPalette.accent, modifier = Modifier.fillMaxWidth())
-        SectionHeading(strings.getString(R.string.ui_search_results), if (query.isBlank()) strings.getString(R.string.ui_enter_a_title) else strings.getString(R.string.ui_matching_comics))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)) {
-            if (busy && series.isEmpty() && issues.isEmpty()) item { PanelLoading(strings.getString(R.string.ui_searching)) }
-            if (query.isNotBlank() && (tab == 0 || tab == 1)) items(series, key = { "series-${it.id}" }) { item ->
-                val cover = savedSeries.find { it.metronId == item.id }?.image ?: issues.firstOrNull { it.series?.id == item.id }?.image
-                SearchResultCard(isSeries = true, item.series.displaySeriesTitle(strings), item.yearBegan?.toString(), item.publisher?.name, cover,
-                    { onSeries(item.id) }, { vm.saveSeries(item, cover) })
+        if (busy && !empty) LinearProgressIndicator(color = PanelPalette.accent, modifier = Modifier.fillMaxWidth())
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp)) {
+            item { SectionHeading(strings.getString(R.string.ui_search_results),
+                if (query.isBlank()) strings.getString(R.string.ui_enter_a_title) else strings.getString(R.string.ui_matching_comics)) }
+            if (notice != null) item { PanelNotice(notice.orEmpty()) }
+            if (query.isBlank() && (selection == null || selection == ComicProvider.GCD)) {
+                item { Text(stringResource(R.string.provider_issue_search_hint), color = PanelPalette.muted) }
             }
-            if (query.isNotBlank() && (tab == 0 || tab == 2)) items(issues, key = { "issue-${it.id}" }) { item ->
-                SearchResultCard(isSeries = false, item.officialTitle().displayIssueTitle(strings), item.coverDate?.take(4), item.series?.publisher?.name, item.image,
-                    { onIssue(item.id) }, { vm.saveMetron(item) {} })
+            if (busy && empty) item { PanelLoading(strings.getString(R.string.ui_searching)) }
+            if (showSeries) items(series, key = { "series-${it.id}" }) { item ->
+                val cover = savedSeries.find { it.matchesCatalogId(item.id) }?.image ?: item.image
+                    ?: issues.firstOrNull { it.series?.id == item.id }?.image
+                SearchResultCard(true, item.series.displaySeriesTitle(strings), item.yearBegan?.toString(),
+                    item.publisher?.name, cover, item.id, { onSeries(item.id) }, { vm.saveSeries(item, cover) })
             }
-            if (tab != 2 && seriesNext) item { TextButton(onClick = vm::loadMoreSeries) { Text(strings.getString(R.string.ui_load_more_series)) } }
-            if (tab != 1 && issuesNext) item { TextButton(onClick = vm::loadMoreSearchIssues) { Text(strings.getString(R.string.ui_load_more_issues)) } }
-            if (query.isNotBlank() && !busy && (tab != 1 || series.isEmpty()) && (tab != 2 || issues.isEmpty()) && series.isEmpty() && issues.isEmpty()) item {
-                PanelNotice(strings.getString(R.string.ui_no_matching_comics_found))
+            if (showIssues) items(issues, key = { "issue-${it.id}" }) { item ->
+                SearchResultCard(false, item.officialTitle().displayIssueTitle(strings), item.coverDate?.take(4),
+                    item.publisher?.name ?: item.series?.publisher?.name, item.image, item.id,
+                    { onIssue(item.id) }, { vm.saveCatalogIssue(item) {} })
+            }
+            if (showSeries && seriesNext) item {
+                TextButton(onClick = vm::loadMoreSeries, enabled = !busy) { Text(strings.getString(R.string.ui_load_more_series)) }
+            }
+            if (showIssues && issuesNext) item {
+                TextButton(onClick = vm::loadMoreSearchIssues, enabled = !busy) { Text(strings.getString(R.string.ui_load_more_issues)) }
+            }
+            if (query.isNotBlank() && !busy && empty) {
+                if (notice == null) item { PanelNotice(strings.getString(R.string.ui_no_matching_comics_found)) }
+                item {
+                    TextButton(onClick = { showProviders = true }) { Text(stringResource(R.string.provider_manual_alternative)) }
+                }
             }
         }
     }
 }
 
-@Composable private fun SearchResultCard(isSeries: Boolean, title: String, year: String?, publisher: String?, cover: String?, onOpen: () -> Unit, onSave: () -> Unit) {
+@Composable private fun SearchResultCard(isSeries: Boolean, title: String, year: String?, publisher: String?, cover: String?, key: Int, onOpen: () -> Unit, onSave: () -> Unit) {
     val strings = LocalContext.current.resources
-    val type = if (isSeries) strings.getString(R.string.ui_series) else strings.getString(R.string.ui_issue)
+    val type = if (isSeries) strings.getString(R.string.ui_series_74f19) else strings.getString(R.string.ui_issue)
     Card(onClick = onOpen, shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverArt(cover, title, Modifier.width(84.dp).height(110.dp))
@@ -267,6 +307,7 @@ import com.lucafilippi.panelpath.data.*
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 year?.let { Text("($it)", color = PanelPalette.muted) }
                 publisher?.let { Text(it, color = PanelPalette.muted, maxLines = 1) }
+                ComicProvider.fromKey(key)?.let { Text(stringResource(R.string.provider_source, it.label), color = PanelPalette.muted, style = MaterialTheme.typography.labelSmall) }
             }
             IconButton(onClick = onSave) { Icon(Icons.Outlined.BookmarkAdd, contentDescription = strings.getString(R.string.ui_save_f8fb4, type), tint = Color.White) }
         }
@@ -276,6 +317,7 @@ import com.lucafilippi.panelpath.data.*
 @Composable internal fun SettingsV2Screen(
     vm: PanelViewModel,
     onBackup: () -> Unit,
+    onProviders: () -> Unit,
     language: PanelLanguage,
     onLanguage: (PanelLanguage) -> Unit,
     onTutorial: () -> Unit,
@@ -283,15 +325,11 @@ import com.lucafilippi.panelpath.data.*
 ) {
     val strings = LocalContext.current.resources
     val profile by vm.profile.collectAsStateWithLifecycle()
-    val connected by vm.hasToken.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showName by remember { mutableStateOf(false) }
-    var showToken by remember { mutableStateOf(false) }
     var showLanguage by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<Pair<String, String>?>(null) }
     var name by remember(profile?.name) { mutableStateOf(profile?.name.orEmpty()) }
-    var token by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, strings.getString(R.string.ui_back)) }
@@ -312,20 +350,11 @@ import com.lucafilippi.panelpath.data.*
             }
         }
         Spacer(Modifier.height(24.dp))
-        SettingsTitle(strings.getString(R.string.ui_metron_api))
+        SettingsTitle(stringResource(R.string.provider_settings))
         Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (connected) strings.getString(R.string.ui_connected) else strings.getString(R.string.ui_not_connected), fontWeight = FontWeight.Bold,
-                    color = if (connected) PanelPalette.success else PanelPalette.muted)
-                Text(strings.getString(R.string.ui_your_personal_api_token), color = PanelPalette.muted)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (connected) "••••••••••••••••" else strings.getString(R.string.ui_no_token_saved), Modifier.weight(1f).background(PanelPalette.raised, PanelShape.control).padding(14.dp))
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { showToken = true }) { Text(strings.getString(R.string.ui_manage), color = PanelPalette.accent) }
-                }
-                HorizontalDivider(color = PanelPalette.border)
-                SettingsRow(strings.getString(R.string.ui_test_connection_580f6), onClick = vm::testToken, enabled = connected && !busy, icon = Icons.Outlined.Lock)
-                Text(strings.getString(R.string.ui_your_token_is_stored_securely_on_this_device), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SettingsRow(stringResource(R.string.provider_settings), stringResource(R.string.provider_settings_detail),
+                    onProviders, icon = Icons.Outlined.Lock)
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -370,7 +399,7 @@ import com.lucafilippi.panelpath.data.*
             Column(Modifier.padding(horizontal = 16.dp)) {
                 SettingsRow(strings.getString(R.string.ui_about_panelpath), onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/LucaFilippi/Marvel_PanelPath"))) }, icon = Icons.Outlined.Info)
                 HorizontalDivider(color = PanelPalette.border)
-                SettingsRow(strings.getString(R.string.ui_comic_metadata_provided_by_metron), onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://metron.cloud/docs/"))) })
+                SettingsRow(stringResource(R.string.provider_licenses), onClick = onProviders)
                 HorizontalDivider(color = PanelPalette.border)
                 val version = stringResource(R.string.beta_version)
                 val betaDetails = stringResource(R.string.beta_details)
@@ -398,14 +427,6 @@ import com.lucafilippi.panelpath.data.*
         OutlinedTextField(name, { name = it }, label = { Text(strings.getString(R.string.ui_profile_name)) }, singleLine = true)
     }, confirmButton = { TextButton(onClick = { vm.rename(name); showName = false }, enabled = name.isNotBlank()) { Text(strings.getString(R.string.ui_save)) } },
         dismissButton = { TextButton(onClick = { showName = false }) { Text(strings.getString(R.string.ui_cancel)) } })
-    if (showToken) AlertDialog(onDismissRequest = { showToken = false }, title = { Text(strings.getString(R.string.ui_manage_metron_token)) }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(strings.getString(R.string.ui_enter_your_personal_metron_api_token_to_enable_online_search))
-            OutlinedTextField(token, { token = it }, label = { Text(strings.getString(R.string.ui_api_token)) }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-            if (connected) TextButton(onClick = { vm.removeToken(); showToken = false }) { Text(strings.getString(R.string.ui_remove_token), color = MaterialTheme.colorScheme.error) }
-        }
-    }, confirmButton = { TextButton(onClick = { vm.validateToken(token) { token = ""; showToken = false } }, enabled = token.isNotBlank() && !busy) { Text(strings.getString(R.string.ui_validate_and_save)) } },
-        dismissButton = { TextButton(onClick = { showToken = false }) { Text(strings.getString(R.string.ui_cancel)) } })
     info?.let { (title, detail) -> AlertDialog(onDismissRequest = { info = null }, title = { Text(title) }, text = { Text(detail) }, confirmButton = { TextButton(onClick = { info = null }) { Text(strings.getString(R.string.ui_ok)) } }) }
 }
 
@@ -505,6 +526,7 @@ import com.lucafilippi.panelpath.data.*
             issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it), color = PanelPalette.muted) }
             Text(strings.getString(R.string.ui_source, issue.source.displayName(strings)), color = PanelPalette.muted,
                 style = MaterialTheme.typography.bodySmall)
+            issue.metronId?.let { CatalogSourceLink(it, isSeries = false, showLabel = false) }
             issue.description?.let { Text(it) }
         }
         OutlinedButton(onClick = { if (issue.queued) vm.unqueueIssue(issue) else vm.queueIssue(issue) }) { Text(if (issue.queued) strings.getString(R.string.ui_remove_from_reading_queue) else strings.getString(R.string.ui_add_to_reading_queue)) }
@@ -520,7 +542,8 @@ import com.lucafilippi.panelpath.data.*
     val strings = LocalContext.current.resources
     LaunchedEffect(id) { vm.openIssue(id) }
     val data by vm.selectedIssue.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
+    val busy by vm.issueBusy.collectAsStateWithLifecycle()
+    val failure by vm.issueFailure.collectAsStateWithLifecycle()
     val issues by vm.issues.collectAsStateWithLifecycle()
     var choosingSaga by remember { mutableStateOf(false) }
     var readingIssue by remember { mutableStateOf<SavedIssue?>(null) }
@@ -530,18 +553,20 @@ import com.lucafilippi.panelpath.data.*
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (busy && data == null) PanelLoading(strings.getString(R.string.ui_loading_issue))
         else if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (failure != null) PanelNotice(failure.orEmpty())
         data?.let { issue ->
             ComicHero(issue.officialTitle().displayIssueTitle(strings), issue.image, listOfNotNull(issue.series?.name,
                 issue.number?.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · "))
-            val canonical = issues.find { it.metronId == issue.id }
-            if (canonical?.inLibrary != true) Button(onClick = { vm.saveMetron(issue, onDone) }, colors = panelActionColors()) { Text(strings.getString(R.string.ui_add_to_library_84540)) }
+            val canonical = issues.find { it.metronId == issue.id } ?: issues.singleOrNull { it.matchesCatalogId(issue.id) }
+            if (canonical?.inLibrary != true) Button(onClick = { vm.saveCatalogIssue(issue, onDone) }, colors = panelActionColors()) { Text(strings.getString(R.string.ui_add_to_library_84540)) }
             else Text(strings.getString(R.string.ui_saved_in_library), color = PanelPalette.success)
             AnalyticsCard(strings.getString(R.string.ui_reading_status)) {
                 StatusPicker(canonical?.status ?: ReadingStatus.WANT_TO_READ, showLabel = false) { vm.setRemoteStatus(issue, it) }
             }
             AnalyticsCard(strings.getString(R.string.ui_comic_details)) {
                 issue.coverDate?.let { Text(strings.getString(R.string.ui_cover_date, it.displayDate(strings)), color = PanelPalette.muted) }
-                Text(strings.getString(R.string.ui_metadata_metron_comic_book_database), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it.name), color = PanelPalette.muted) }
+                CatalogSourceLink(issue.id, isSeries = false)
                 issue.desc?.let { Text(it) }
             }
             if (canonical == null) OutlinedButton(onClick = { vm.queueRemote(issue) }) { Text(strings.getString(R.string.ui_add_to_reading_queue)) }
@@ -555,33 +580,33 @@ import com.lucafilippi.panelpath.data.*
 
 @Composable internal fun SeriesV2Screen(vm: PanelViewModel, id: Int, targetSaga: String, onIssue: (Int) -> Unit, onSavedIssue: (String) -> Unit) {
     val strings = LocalContext.current.resources
-    val hasToken by vm.hasToken.collectAsStateWithLifecycle()
-    LaunchedEffect(id, hasToken) { if (hasToken) vm.openSeries(id) else vm.clearSeriesView(id) }
+    LaunchedEffect(id) { vm.openSeries(id) }
     val remote by vm.selectedSeries.collectAsStateWithLifecycle()
     val remoteIssues by vm.seriesIssues.collectAsStateWithLifecycle()
     val hasNext by vm.issuesHasNext.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
+    val busy by vm.seriesBusy.collectAsStateWithLifecycle()
+    val failure by vm.seriesFailure.collectAsStateWithLifecycle()
     val all by vm.issues.collectAsStateWithLifecycle()
     val savedSeries by vm.savedSeries.collectAsStateWithLifecycle()
-    val saved = savedSeries.find { it.metronId == id }
-    val dto = remote?.takeIf { it.id == id } ?: saved?.let { SeriesDto(it.metronId, it.title, it.year, it.publisher?.let { name -> PublisherDto(name = name) }, it.issueCount, it.description) }
-    val localIssues = all.filter { it.metronSeriesId == id }
+    val saved = savedSeries.find { it.metronId == id } ?: savedSeries.singleOrNull { it.matchesCatalogId(id) }
+    val dto = remote?.takeIf { it.id == id } ?: saved?.let { CatalogSeries(it.metronId, it.title, it.year, it.publisher?.let { name -> CatalogPublisher(name = name) }, it.issueCount, it.description) }
+    val localIssues = all.filter { it.metronSeriesId == id || saved?.matchesCatalogId(it.metronSeriesId) == true }
     var choosingSaga by remember { mutableStateOf(false) }
     var membershipSaga by remember(id, targetSaga) { mutableStateOf(targetSaga.takeIf { it.isNotBlank() }) }
     if (choosingSaga) SagaPickerDialog(vm, { membershipSaga = it; choosingSaga = false }, { choosingSaga = false })
     val selectableIssues = (remoteIssues + localIssues.mapNotNull { item -> item.metronId?.let { externalId ->
-        IssueDto(id = externalId, series = IssueSeriesDto(id, item.series), number = item.number,
-            issue = item.title, image = item.image, desc = item.description)
+        CatalogIssue(id = externalId, series = CatalogIssueSeries(id, item.series), number = item.number,
+            issue = item.title, image = item.image, desc = item.description, links = item.catalogLinks())
     } }).distinctBy { it.id }
     if (membershipSaga != null && dto != null) SeriesMembershipDialog(vm, membershipSaga!!, dto, selectableIssues,
         onDismiss = { membershipSaga = null })
     val title = dto?.series?.validTitle() ?: saved?.title.displaySeriesTitle(strings)
-    val cover = saved?.image ?: remoteIssues.firstOrNull()?.image
+    val cover = saved?.image ?: dto?.image ?: remoteIssues.firstOrNull()?.image
     val completed = localIssues.count { it.status == ReadingStatus.COMPLETED }
     val seriesProgress = seriesReadingProgress(saved ?: SavedSeries(metronId = id, title = dto?.series ?: strings.getString(R.string.ui_series), issueCount = dto?.issueCount), localIssues)
     val total = dto?.issueCount
     val oldUnmapped = all.any { it.metronId != null && it.metronSeriesId == null }
-    val visibleRemote = remoteIssues.filter { remoteIssue -> localIssues.none { it.metronId == remoteIssue.id } }
+    val visibleRemote = remoteIssues.filter { remoteIssue -> localIssues.none { it.matchesCatalogId(remoteIssue.id) } }
     LazyColumn(
         Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(16.dp)
@@ -595,6 +620,7 @@ import com.lucafilippi.panelpath.data.*
                     val metadata = listOfNotNull(dto?.publisher?.name, dto?.yearBegan?.let { strings.getString(R.string.ui_started, it) },
                         (dto?.volume ?: saved?.volume)?.let { "Vol. $it" }).joinToString(" · ")
                     if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.labelLarge, color = PanelPalette.muted)
+                    CatalogSourceLink(id, isSeries = true)
                     dto?.desc?.let { Text(it, maxLines = 4, overflow = TextOverflow.Ellipsis) }
                 }
             }
@@ -608,7 +634,7 @@ import com.lucafilippi.panelpath.data.*
                     PanelProgress(completed.toFloat() / total, Modifier.fillMaxWidth())
                 }
                 seriesProgress.nextIssue?.let { next ->
-                    Button(onClick = { if (next.metronId != null) onIssue(next.metronId) else onSavedIssue(next.id) },
+                    Button(onClick = { onSavedIssue(next.id) },
                         colors = panelActionColors()) { Text(strings.getString(R.string.ui_continue_issue, next.number)) }
                 }
             }
@@ -625,7 +651,7 @@ import com.lucafilippi.panelpath.data.*
             if (localIssues.isEmpty() && remoteIssues.isEmpty()) PanelLoading(strings.getString(R.string.ui_loading_issues))
             else LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (!hasToken) item { PanelNotice(strings.getString(R.string.ui_online_issue_browsing_is_unavailable_showing_locally_known_i)) }
+        if (failure != null) item { PanelNotice(failure.orEmpty()) }
         items(localIssues, key = { "local-${it.id}" }) { issue -> IssueCard(issue.title, issue.series, issue.number, issue.image, issue.status.label()) { onSavedIssue(issue.id) } }
         items(visibleRemote, key = { "remote-${it.id}" }) { issue -> IssueCard(issue.officialTitle().displayIssueTitle(strings), issue.series?.name.orEmpty(), issue.number.orEmpty(), issue.image, strings.getString(R.string.ui_browse_issue)) { onIssue(issue.id) } }
         if (hasNext) item { TextButton(onClick = vm::loadMoreIssues) { Text(strings.getString(R.string.ui_load_more_issues)) } }
@@ -633,7 +659,7 @@ import com.lucafilippi.panelpath.data.*
     }
 }
 
-@Composable private fun SeriesMembershipDialog(vm: PanelViewModel, sagaId: String, series: SeriesDto, loaded: List<IssueDto>, onDismiss: () -> Unit) {
+@Composable private fun SeriesMembershipDialog(vm: PanelViewModel, sagaId: String, series: CatalogSeries, loaded: List<CatalogIssue>, onDismiss: () -> Unit) {
     val strings = LocalContext.current.resources
     var mode by remember(sagaId, series.id) { mutableStateOf(MembershipMode.ALL) }
     val selected = remember(sagaId, series.id) { mutableStateListOf<Int>() }
@@ -839,5 +865,22 @@ import com.lucafilippi.panelpath.data.*
                 }
             }
         }
+    }
+}
+
+@Composable private fun CatalogSourceLink(key: Int, isSeries: Boolean, showLabel: Boolean = true) {
+    val provider = ComicProvider.fromKey(key) ?: return
+    val uri = LocalUriHandler.current
+    val id = provider.externalId(key)
+    val address = when (provider) {
+        ComicProvider.METRON -> provider.website()
+        ComicProvider.GCD -> "https://www.comics.org/${if (isSeries) "series" else "issue"}/$id/"
+        ComicProvider.COMIC_VINE -> if (isSeries) "https://comicvine.gamespot.com/volume/4050-$id/"
+            else "https://comicvine.gamespot.com/issue/4000-$id/"
+    }
+    if (showLabel) Text(stringResource(R.string.provider_source, provider.label), color = PanelPalette.muted,
+        style = MaterialTheme.typography.bodySmall)
+    TextButton(onClick = { uri.openUri(address) }) {
+        Text(stringResource(if (provider == ComicProvider.METRON) R.string.provider_site else R.string.provider_record_link))
     }
 }

@@ -13,6 +13,8 @@ class LibraryRepositoryTest {
         override fun observeAll(): Flow<List<SavedIssue>> = state
         override suspend fun byId(id: String) = state.value.find { it.id == id }
         override suspend fun byMetronId(id: Int) = state.value.find { it.metronId == id }
+        override suspend fun byCatalogLinks(keys: List<Int>, metron: Int?, gcd: Int?, comicVine: Int?) =
+            state.value.filter { row -> row.catalogLinks().keys().any(keys::contains) }
         override suspend fun insert(issue: SavedIssue): Long {
             if (issue.metronId != null && byMetronId(issue.metronId) != null) return -1
             state.value += issue
@@ -41,6 +43,35 @@ class LibraryRepositoryTest {
         repo.add(SavedIssue(source = SourceType.METRON, metronId = 42, title = "First"))
         assertEquals(-1L, repo.add(SavedIssue(source = SourceType.METRON, metronId = 42, title = "Duplicate")))
         assertEquals(1, dao.state.value.size)
+    }
+
+    @Test fun explicitCrossIdsReuseTheSameReadingRecord() = runBlocking {
+        val dao = FakeDao()
+        val repo = LibraryRepository(dao)
+        val gcdKey = ComicProvider.GCD.key(42)
+        val first = repo.ensureRemote(CatalogIssue(gcdKey, issue = "First printing"), true)
+        repo.setRating(first, 4)
+        val linked = repo.ensureRemote(CatalogIssue(91, issue = "Other source", links = CatalogLinks(gcd = 42)), true)
+        assertEquals(first.id, linked.id)
+        assertEquals(SourceType.GCD, linked.source)
+        assertEquals(4, linked.rating)
+        assertEquals(CatalogLinks(metron = 91, gcd = 42), linked.catalogLinks())
+        assertEquals(1, dao.state.value.size)
+    }
+
+    @Test fun sameTitleAndIssueNumberFromDifferentRunsStaySeparate() = runBlocking {
+        val dao = FakeDao()
+        val repo = LibraryRepository(dao)
+        val marvel = CatalogPublisher(name = "Marvel")
+        val older = CatalogIssue(10, CatalogIssueSeries(11, "Amazing Spider-Man (1963)", marvel, yearBegan = 1963),
+            "1", coverDate = "1963-03")
+        val newer = CatalogIssue(ComicProvider.GCD.key(10),
+            CatalogIssueSeries(ComicProvider.GCD.key(11), "Amazing Spider-Man", marvel, yearBegan = 1999),
+            "1", coverDate = "1999-01")
+        val original = repo.ensureRemote(older, true)
+        assertFalse(original.looksLike(newer))
+        assertNotEquals(original.id, repo.ensureRemote(newer, true).id)
+        assertEquals(2, dao.state.value.size)
     }
 
     @Test fun completionDateIsSetAndCleared() {

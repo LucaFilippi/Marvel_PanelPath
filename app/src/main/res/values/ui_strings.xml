@@ -48,7 +48,7 @@
     <string name="ui_back">Back</string>
     <string name="ui_backup_merged">Backup merged.</string>
     <string name="ui_backup_restored_a_safety_copy_is_available_below">Backup restored. A safety copy is available below.</string>
-    <string name="ui_backups_contain_your_personal_reading_data_and_preferences_m">Backups contain your personal reading data and preferences. Metron credentials are excluded.</string>
+    <string name="ui_backups_contain_your_personal_reading_data_and_preferences_m">Backups contain your personal reading data and preferences. Provider credentials are excluded.</string>
     <string name="ui_both_periods_use_the_same_series_saga_publisher_and_type_fil">Both periods use the same series, saga, publisher, and type filters. The comparison period can fall outside the main range.</string>
     <string name="ui_browse_issue">Browse issue</string>
     <string name="ui_by_month_end_readings_this_month">By month end: %1$s readings this month</string>

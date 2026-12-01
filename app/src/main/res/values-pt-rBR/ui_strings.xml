@@ -48,7 +48,7 @@
     <string name="ui_back">Voltar</string>
     <string name="ui_backup_merged">Backup mesclado.</string>
     <string name="ui_backup_restored_a_safety_copy_is_available_below">Backup restaurado. Há uma cópia de segurança disponível abaixo.</string>
-    <string name="ui_backups_contain_your_personal_reading_data_and_preferences_m">Os backups incluem seus dados de leitura e preferências. As credenciais do Metron ficam de fora.</string>
+    <string name="ui_backups_contain_your_personal_reading_data_and_preferences_m">Os backups incluem seus dados de leitura e preferências. As credenciais dos provedores ficam de fora.</string>
     <string name="ui_both_periods_use_the_same_series_saga_publisher_and_type_fil">Os dois períodos usam os mesmos filtros de série, saga, editora e tipo. O período de comparação pode ficar fora do intervalo principal.</string>
     <string name="ui_browse_issue">Ver edição</string>
     <string name="ui_by_month_end_readings_this_month">Até o fim do mês: %1$s leituras no mês</string>

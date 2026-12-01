@@ -2,9 +2,7 @@ package com.lucafilippi.panelpath
 
 import android.app.Application
 import android.content.Context
-import android.content.Intent
 import android.content.res.Resources
-import android.net.Uri
 import android.os.Bundle
 import androidx.room.withTransaction
 import androidx.activity.ComponentActivity
@@ -51,8 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,7 +59,6 @@ import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import coil.compose.AsyncImage
 import com.lucafilippi.panelpath.data.*
-import com.lucafilippi.panelpath.security.TokenStore
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -113,7 +108,6 @@ class MainActivity : ComponentActivity() {
 enum class MembershipMode { ALL, SELECTED, RANGE }
 
 class PanelViewModel(app: Application) : AndroidViewModel(app) {
-    private val token = TokenStore(app)
     private fun uiResources(): Resources {
         val context = getApplication<Application>()
         val language = BetaPreferences(context).language ?: PanelLanguage.ENGLISH
@@ -156,8 +150,10 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     })
 
     fun deleteReadingGoal(id: String) = viewModelScope.launch { readingLog.deleteGoal(id) }
-    private val metron = MetronRepository(token, ::uiResources)
-    private val metadataRepair = MetadataRepair(appDb, metron::seriesDetail, metron::issue)
+    private val catalog = ComicProviderManager(app, ::uiResources)
+    internal val providerPreferences = catalog.preferences
+    internal val providerConnections = catalog.connections
+    private val metadataRepair = MetadataRepair(appDb, catalog::seriesDetail, catalog::issue)
     val profile = preferences.values.map { value ->
         value.profileId?.let { LocalProfile(it, value.profileName.orEmpty(), value.profileCreated ?: 0) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -166,35 +162,47 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     val sagas = sagaRepo.sagas.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val sagaEntries = sagaRepo.entries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val trackedIssues = sagaRepo.tracked.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val hasToken = MutableStateFlow(token.hasToken())
     val busy = MutableStateFlow(false)
+    val searchBusy = MutableStateFlow(false)
+    val seriesBusy = MutableStateFlow(false)
+    val issueBusy = MutableStateFlow(false)
+    val seriesFailure = MutableStateFlow<String?>(null)
+    val issueFailure = MutableStateFlow<String?>(null)
+    val searchNotice = MutableStateFlow<String?>(null)
+    val searchTerm = MutableStateFlow("")
+    internal val searchProvider = MutableStateFlow<ComicProvider?>(null)
     val message = MutableStateFlow<String?>(null)
-    val searchResults = MutableStateFlow<List<SeriesDto>>(emptyList())
+    val searchResults = MutableStateFlow<List<CatalogSeries>>(emptyList())
     val searchHasNext = MutableStateFlow(false)
-    val issueSearchResults = MutableStateFlow<List<IssueDto>>(emptyList())
+    val issueSearchResults = MutableStateFlow<List<CatalogIssue>>(emptyList())
     val issueSearchHasNext = MutableStateFlow(false)
-    val seriesIssues = MutableStateFlow<List<IssueDto>>(emptyList())
+    val seriesIssues = MutableStateFlow<List<CatalogIssue>>(emptyList())
     val issuesHasNext = MutableStateFlow(false)
-    val selectedIssue = MutableStateFlow<IssueDto?>(null)
-    val selectedSeries = MutableStateFlow<SeriesDto?>(null)
+    val selectedIssue = MutableStateFlow<CatalogIssue?>(null)
+    val selectedSeries = MutableStateFlow<CatalogSeries?>(null)
     val importProgress = MutableStateFlow<String?>(null)
     private var importJob: Job? = null
     private var searchJob: Job? = null
-    private var query = ""
+    private var searchEpoch = 0
+    private var seriesJob: Job? = null
+    private var issueJob: Job? = null
+    private var issueEpoch = 0
+    private var seriesProvider: ComicProvider? = null
+    private var issuesProvider: ComicProvider? = null
     private var searchPage = 0
     private var issueSearchPage = 0
     private var seriesId = 0
     private var issuePage = 0
 
-    init { if (hasToken.value) repairMetadata(false) }
+    init { if (catalog.hasLegacyMetronToken()) repairMetadata(false) }
 
     fun repairMetadata(manual: Boolean = true) = viewModelScope.launch {
-        if (!hasToken.value) {
-            if (manual) metadataProgress.value = MetadataProgress(0, 0, 0, 0, false, uiResources().getString(R.string.ui_configure_the_metron_token_and_try_again))
-            return@launch
-        }
         try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            metadataRepair.run(manual) { metadataProgress.value = it }
+            metadataRepair.run(manual, canFetch = { key ->
+                ComicProvider.fromKey(key)?.let { provider ->
+                    if (manual) catalog.available(provider) else providerConnections.value[provider]?.configured == true
+                } == true
+            }) { metadataProgress.value = it }
         } } catch (ex: kotlinx.coroutines.CancellationException) { throw ex }
         catch (_: Exception) {
             metadataProgress.value = (metadataProgress.value ?: MetadataProgress(0, 0, 0, 0, false))
@@ -205,22 +213,42 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     fun clearMessage() { message.value = null }
     fun createProfile(name: String, onDone: () -> Unit) = viewModelScope.launch { if (name.isBlank()) { message.value = uiResources().getString(R.string.ui_enter_a_profile_name); return@launch }; preferences.create(name.trim()); onDone() }
     fun rename(name: String) = viewModelScope.launch { if (name.isNotBlank()) preferences.update { it.copy(profileName = name.trim()) } }
-    fun validateToken(candidate: String, onSuccess: () -> Unit = {}) = viewModelScope.launch {
-        if (candidate.isBlank()) { message.value = uiResources().getString(R.string.ui_paste_a_metron_token_first); return@launch }
+    internal fun hasLegacyMetronToken() = catalog.hasLegacyMetronToken()
+
+    internal fun changeProviderPreferences(value: ProviderPreferences) {
+        catalog.setPreferences(value)
+        if (searchProvider.value == null && searchTerm.value.isNotBlank()) search(searchTerm.value)
+    }
+
+    internal fun removeCredentials(provider: ComicProvider) {
+        catalog.remove(provider)
+    }
+
+    internal fun testProvider(provider: ComicProvider, login: ProviderLogin? = null,
+        onResult: (String?) -> Unit = {}) = viewModelScope.launch {
+        if (busy.value) return@launch
         busy.value = true
-        when (val result = metron.validate(candidate.trim())) {
-            is ApiResult.Success -> { token.save(candidate.trim()); hasToken.value = true; message.value = uiResources().getString(R.string.ui_metron_token_validated_and_saved); repairMetadata(false); onSuccess() }
-            is ApiResult.Failure -> message.value = result.message
+        try {
+            when (val result = catalog.test(provider, login)) {
+                is ApiResult.Success -> {
+                    message.value = uiResources().getString(R.string.provider_connected_message, provider.label)
+                    onResult(null)
+                    if (login != null && provider == ComicProvider.METRON) repairMetadata(false)
+                }
+                is ApiResult.Failure -> {
+                    if (login == null) message.value = result.message
+                    onResult(result.message)
+                }
+            }
+        } catch (_: java.security.GeneralSecurityException) {
+            val error = uiResources().getString(R.string.provider_save_error)
+            message.value = error
+            onResult(error)
+        } finally {
+            busy.value = false
         }
-        busy.value = false
     }
-    fun removeToken() { token.delete(); hasToken.value = false; message.value = uiResources().getString(R.string.ui_token_removed_your_library_is_still_available) }
-    fun testToken() = viewModelScope.launch {
-        val value = token.read() ?: run { message.value = uiResources().getString(R.string.ui_no_metron_token_configured); hasToken.value = false; return@launch }
-        busy.value = true
-        message.value = when (val result = metron.validate(value)) { is ApiResult.Success -> uiResources().getString(R.string.ui_metron_connection_works); is ApiResult.Failure -> result.message }
-        busy.value = false
-    }
+
     fun addManual(title: String, series: String, number: String, year: String, status: ReadingStatus, onDone: () -> Unit) = viewModelScope.launch {
         if (title.isBlank()) { message.value = uiResources().getString(R.string.ui_comic_title_is_required); return@launch }
         library.add(SavedIssue(title = title.trim(), series = series.trim(), number = number.trim(), year = year.toIntOrNull(), status = status, completedAt = if (status == ReadingStatus.COMPLETED) System.currentTimeMillis() else null))
@@ -237,81 +265,184 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     fun setStatus(issue: SavedIssue, status: ReadingStatus) { bulkAction(listOf(issue), if (status == ReadingStatus.COMPLETED) "Read" else if (status == ReadingStatus.WANT_TO_READ) "Unread" else "Reading") }
 
     fun rate(issue: SavedIssue, rating: Int?) = viewModelScope.launch { library.setRating(issue, rating) }
-    fun rateRemote(issue: IssueDto, rating: Int?) = viewModelScope.launch { library.setRating(library.ensureRemote(issue), rating) }
-    fun setRemoteStatus(issue: IssueDto, status: ReadingStatus) = viewModelScope.launch {
+    fun rateRemote(issue: CatalogIssue, rating: Int?) = viewModelScope.launch { library.setRating(library.ensureRemote(issue), rating) }
+    fun setRemoteStatus(issue: CatalogIssue, status: ReadingStatus) = viewModelScope.launch {
         val canonical = library.ensureRemote(issue); library.setStatus(canonical, status); sagaRepo.recordIssueActivity(canonical.id)
     }
     fun remove(issue: SavedIssue, onDone: () -> Unit) = viewModelScope.launch { library.remove(issue); onDone() }
     fun saveLocalIssue(issue: SavedIssue) = viewModelScope.launch { library.save(issue) }
-    fun prepareReading(issue: IssueDto, onReady: (SavedIssue) -> Unit) = viewModelScope.launch { onReady(library.ensureRemote(issue)) }
-    fun queueRemote(issue: IssueDto) = viewModelScope.launch { library.queue(library.ensureRemote(issue)) }
+    fun prepareReading(issue: CatalogIssue, onReady: (SavedIssue) -> Unit) = viewModelScope.launch { onReady(library.ensureRemote(issue)) }
+    fun queueRemote(issue: CatalogIssue) = viewModelScope.launch { library.queue(library.ensureRemote(issue)) }
     fun queueIssue(issue: SavedIssue) = viewModelScope.launch { library.queue(issue) }
     fun unqueueIssue(issue: SavedIssue) { bulkAction(listOf(issue), "Remove") }
     fun reorderQueue(issues: List<SavedIssue>) = viewModelScope.launch { library.reorderQueue(issues.map { it.id }) }
     fun favoriteSeries(metronId: Int, favorite: Boolean) = viewModelScope.launch { PanelDatabase.get(getApplication()).sagas().setFavorite(metronId, favorite) }
+    internal fun chooseSearchProvider(provider: ComicProvider?) {
+        searchProvider.value = provider
+        search(searchTerm.value)
+    }
+
     fun search(text: String) {
-        query = text; searchJob?.cancel(); searchResults.value = emptyList(); searchHasNext.value = false; searchPage = 0
-        issueSearchResults.value = emptyList(); issueSearchHasNext.value = false; issueSearchPage = 0
+        searchTerm.value = text
+        val epoch = ++searchEpoch
+        searchJob?.cancel()
+        searchResults.value = emptyList()
+        issueSearchResults.value = emptyList()
+        searchHasNext.value = false
+        issueSearchHasNext.value = false
+        searchPage = 0
+        issueSearchPage = 0
+        seriesProvider = null
+        issuesProvider = null
+        searchNotice.value = null
+        searchBusy.value = text.isNotBlank()
         if (text.isBlank()) return
-        searchJob = viewModelScope.launch { delay(400); fetchSeriesPage(); fetchSearchIssuePage() }
-    }
-    fun loadMoreSeries() = viewModelScope.launch { fetchSeriesPage() }
-    fun loadMoreSearchIssues() = viewModelScope.launch { fetchSearchIssuePage() }
-    private suspend fun fetchSeriesPage() {
-        if (query.isBlank() || busy.value || (searchPage > 0 && !searchHasNext.value)) return
-        val currentQuery = query
-        busy.value = true
-        try { when (val result = metron.series(currentQuery, searchPage + 1)) {
-            is ApiResult.Success -> if (query == currentQuery) { searchPage++; searchResults.value += result.value.results; searchHasNext.value = result.value.next != null }
-            is ApiResult.Failure -> if (query == currentQuery) message.value = result.message
-        } } finally { busy.value = false }
-    }
-    private suspend fun fetchSearchIssuePage() {
-        if (query.isBlank() || busy.value || (issueSearchPage > 0 && !issueSearchHasNext.value)) return
-        val currentQuery = query
-        busy.value = true
-        try { when (val result = metron.searchIssues(currentQuery, issueSearchPage + 1)) {
-            is ApiResult.Success -> if (query == currentQuery) { issueSearchPage++; issueSearchResults.value += result.value.results; issueSearchHasNext.value = result.value.next != null }
-            is ApiResult.Failure -> if (query == currentQuery) message.value = result.message
-        } } finally { busy.value = false }
-    }
-    fun openSeries(id: Int) {
-        seriesId = id; issuePage = 0; seriesIssues.value = emptyList(); issuesHasNext.value = false
-        selectedSeries.value = null
-        viewModelScope.launch { when (val result = metron.seriesDetail(id)) {
-            is ApiResult.Success -> { selectedSeries.value = result.value; sagaRepo.fillSeriesMetadata(result.value) }
-            is ApiResult.Failure -> message.value = result.message
-        } }
-        loadMoreIssues()
-    }
-    fun clearSeriesView(id: Int) { seriesId = id; issuePage = 0; seriesIssues.value = emptyList(); issuesHasNext.value = false; selectedSeries.value = null }
-    fun loadMoreIssues() = viewModelScope.launch {
-        if (busy.value || (issuePage > 0 && !issuesHasNext.value)) return@launch
-        busy.value = true
-        when (val result = metron.issues(seriesId, issuePage + 1)) {
-            is ApiResult.Success -> {
-                issuePage++; seriesIssues.value += result.value.results; issuesHasNext.value = result.value.next != null
-                sagaRepo.fillSeriesCover(seriesId, result.value.results.firstOrNull()?.image)
-                result.value.results.forEach { if (library.findMetron(it.id) != null) library.ensureRemote(it) }
+        searchJob = viewModelScope.launch {
+            try {
+                delay(400)
+                performSearch(epoch, forIssues = false)
+                performSearch(epoch, forIssues = true)
+            } finally {
+                if (epoch == searchEpoch) searchBusy.value = false
             }
-            is ApiResult.Failure -> message.value = result.message
         }
-        busy.value = false
     }
-    fun openIssue(id: Int) = viewModelScope.launch {
-        busy.value = true; selectedIssue.value = null
-        when (val result = metron.issue(id)) { is ApiResult.Success -> selectedIssue.value = result.value; is ApiResult.Failure -> message.value = result.message }
-        busy.value = false
+
+    fun loadMoreSeries() = loadSearchPage(forIssues = false)
+    fun loadMoreSearchIssues() = loadSearchPage(forIssues = true)
+
+    private fun loadSearchPage(forIssues: Boolean) {
+        if (searchBusy.value || searchTerm.value.isBlank()) return
+        val epoch = searchEpoch
+        searchBusy.value = true
+        searchJob = viewModelScope.launch {
+            try { performSearch(epoch, forIssues) }
+            finally { if (epoch == searchEpoch) searchBusy.value = false }
+        }
     }
-    fun saveMetron(issue: IssueDto, onDone: () -> Unit) = viewModelScope.launch {
-        val saved = library.ensureRemote(issue, true)
-        if (saved.title.validTitle() == null || saved.series.validTitle() == null) repairMetadata(false)
-        message.value = uiResources().getString(R.string.ui_issue_saved_to_your_library)
+
+    private suspend fun performSearch(epoch: Int, forIssues: Boolean) {
+        val query = searchTerm.value.trim()
+        val selection = searchProvider.value
+        if (forIssues) {
+            val outcome = catalog.searchIssues(query, issueSearchPage + 1, selection, issuesProvider)
+            if (epoch != searchEpoch) return
+            when (val result = outcome.result) {
+                is ApiResult.Success -> {
+                    issuesProvider = outcome.provider
+                    issueSearchPage++
+                    issueSearchResults.value = (issueSearchResults.value + result.value.results).distinctBy { it.id }
+                    issueSearchHasNext.value = result.value.next != null
+                    showSearchSource(outcome)
+                }
+                is ApiResult.Failure -> if (searchPage == 0 || selection != null) {
+                    searchNotice.value = if (selection == null && searchPage == 0) {
+                        uiResources().getString(R.string.provider_no_available)
+                    } else result.message
+                }
+            }
+        } else {
+            val outcome = catalog.searchSeries(query, searchPage + 1, selection, seriesProvider)
+            if (epoch != searchEpoch) return
+            when (val result = outcome.result) {
+                is ApiResult.Success -> {
+                    seriesProvider = outcome.provider
+                    searchPage++
+                    searchResults.value = (searchResults.value + result.value.results).distinctBy { it.id }
+                    searchHasNext.value = result.value.next != null
+                    showSearchSource(outcome)
+                }
+                is ApiResult.Failure -> searchNotice.value = result.message
+            }
+        }
+    }
+
+    private fun showSearchSource(outcome: CatalogSearchResult<*>) {
+        val provider = outcome.provider ?: return
+        val previous = outcome.switchedFrom ?: return
+        searchNotice.value = uiResources().getString(
+            if (outcome.switchReason == ProviderError.RATE_LIMIT) R.string.provider_rate_fallback_notice
+            else R.string.provider_fallback_notice, previous.label, provider.label
+        )
+    }
+
+    fun openSeries(id: Int) {
+        seriesJob?.cancel()
+        seriesId = id
+        issuePage = 0
+        seriesIssues.value = emptyList()
+        issuesHasNext.value = false
+        selectedSeries.value = null
+        seriesFailure.value = null
+        seriesBusy.value = true
+        seriesJob = viewModelScope.launch {
+            try {
+                when (val result = catalog.seriesDetail(id)) {
+                    is ApiResult.Success -> {
+                        selectedSeries.value = result.value
+                        sagaRepo.fillSeriesMetadata(result.value)
+                        fetchIssuePage(id)
+                    }
+                    is ApiResult.Failure -> seriesFailure.value = result.message
+                }
+            } finally {
+                if (id == seriesId) seriesBusy.value = false
+            }
+        }
+    }
+
+    fun loadMoreIssues() {
+        if (seriesBusy.value || !issuesHasNext.value) return
+        val id = seriesId
+        seriesBusy.value = true
+        seriesJob = viewModelScope.launch {
+            try { fetchIssuePage(id) }
+            finally { if (id == seriesId) seriesBusy.value = false }
+        }
+    }
+
+    private suspend fun fetchIssuePage(id: Int) {
+        when (val result = catalog.issues(id, issuePage + 1)) {
+            is ApiResult.Success -> {
+                issuePage++
+                seriesIssues.value = (seriesIssues.value + result.value.results).distinctBy { it.id }
+                issuesHasNext.value = result.value.next != null
+                sagaRepo.fillSeriesCover(id, result.value.results.firstOrNull()?.image)
+                result.value.results.forEach { if (library.findCatalogIssue(it.id) != null) library.ensureRemote(it) }
+            }
+            is ApiResult.Failure -> seriesFailure.value = result.message
+        }
+    }
+
+    fun openIssue(id: Int) {
+        val epoch = ++issueEpoch
+        issueJob?.cancel()
+        selectedIssue.value = null
+        issueFailure.value = null
+        issueJob = viewModelScope.launch {
+            issueBusy.value = true
+            try {
+                when (val result = catalog.issue(id)) {
+                    is ApiResult.Success -> selectedIssue.value = result.value
+                    is ApiResult.Failure -> issueFailure.value = result.message
+                }
+            } finally { if (epoch == issueEpoch) issueBusy.value = false }
+        }
+    }
+
+    fun saveCatalogIssue(issue: CatalogIssue, onDone: () -> Unit) = viewModelScope.launch {
+        val details = if (ComicProvider.fromKey(issue.id) == ComicProvider.GCD && issue.coverDate == null) {
+            (catalog.issue(issue.id) as? ApiResult.Success)?.value ?: issue
+        } else issue
+        val duplicate = issues.value.any { !it.matchesCatalogId(details.id) && it.looksLike(details) }
+        val saved = library.ensureRemote(details, true)
+        message.value = uiResources().getString(if (duplicate && saved.metronId == details.id)
+            R.string.provider_possible_duplicate else R.string.ui_issue_saved_to_your_library)
         onDone()
     }
-    fun saveSeries(dto: SeriesDto, cover: String? = null) = viewModelScope.launch {
+    fun saveSeries(dto: CatalogSeries, cover: String? = null) = viewModelScope.launch {
         sagaRepo.saveSeries(dto, cover ?: seriesIssues.value.firstOrNull()?.image)
-        if (dto.series.validTitle() == null || dto.volume == null) repairMetadata(false)
+        if (ComicProvider.fromKey(dto.id) == ComicProvider.METRON && (dto.series.validTitle() == null || dto.volume == null)) repairMetadata(false)
         message.value = uiResources().getString(R.string.ui_series_saved_to_your_library)
     }
     fun removeSeries(series: SavedSeries, onDone: () -> Unit) = viewModelScope.launch { sagaRepo.removeSeries(series); onDone() }
@@ -329,22 +460,22 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         if (sagaRepo.addIssue(sagaId, issue)) { message.value = uiResources().getString(R.string.ui_issue_added_to_saga); onDone() }
         else message.value = uiResources().getString(R.string.ui_this_issue_is_already_in_that_saga)
     }
-    fun addRemoteIssueToSaga(sagaId: String, issue: IssueDto, onDone: () -> Unit = {}) = viewModelScope.launch {
+    fun addRemoteIssueToSaga(sagaId: String, issue: CatalogIssue, onDone: () -> Unit = {}) = viewModelScope.launch {
         if (sagaRepo.addRemoteIssue(sagaId, issue)) { message.value = uiResources().getString(R.string.ui_issue_added_to_saga); onDone() }
         else message.value = uiResources().getString(R.string.ui_this_issue_is_already_in_that_saga)
     }
-    fun addSeriesToSaga(sagaId: String, dto: SeriesDto, mode: MembershipMode,
-                        selected: List<IssueDto>, rangeStart: Int?, rangeEnd: Int?, onDone: () -> Unit) {
+    fun addSeriesToSaga(sagaId: String, dto: CatalogSeries, mode: MembershipMode,
+                        selected: List<CatalogIssue>, rangeStart: Int?, rangeEnd: Int?, onDone: () -> Unit) {
         importJob?.cancel()
         importJob = viewModelScope.launch {
             importProgress.value = uiResources().getString(R.string.ui_preparing_issues)
             try {
                 val chosen = if (mode != MembershipMode.SELECTED) {
-                    val gathered = mutableListOf<IssueDto>()
+                    val gathered = mutableListOf<CatalogIssue>()
                     var page = 1
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        when (val result = metron.issues(dto.id, page)) {
+                        when (val result = catalog.issues(dto.id, page)) {
                             is ApiResult.Failure -> { message.value = uiResources().getString(R.string.ui_saga_import_stopped, result.message); return@launch }
                             is ApiResult.Success -> {
                                 gathered += result.value.results
@@ -469,7 +600,9 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                     enterTransition = { fadeIn(tween(170)) },
                     exitTransition = { fadeOut(tween(120)) }
                 ) {
-                    composable("home") { if (profile == null) WelcomeScreen(vm, { nav.navigate("backup") }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
+                    composable("home") { if (profile == null) WelcomeScreen(vm, { nav.navigate("backup") }, { provider ->
+                        nav.navigate("providers?edit=${provider.name}")
+                    }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
                     composable("library") { LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
                     composable("queue") { ReadingQueueScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("history") { ReadingHistoryScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
@@ -477,7 +610,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                     composable("saved/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { SavedDetailsV2Screen(vm, it.arguments?.getString("id").orEmpty()) { nav.popBackStack() } }
                     composable("search?target={target}", arguments = listOf(navArgument("target") { type = NavType.StringType; defaultValue = "" })) { entry ->
                         val target = entry.arguments?.getString("target").orEmpty()
-                        SearchV2Screen(vm, { nav.navigate("series/$it?target=$target") }, { nav.navigate("issue/$it?target=$target") }, { nav.navigate("settings") })
+                        SearchV2Screen(vm, { nav.navigate("series/$it?target=$target") }, { nav.navigate("issue/$it?target=$target") }, { nav.navigate("settings") }, { nav.navigate("providers") })
                     }
                     composable("series/{id}?target={target}", arguments = listOf(navArgument("id") { type = NavType.IntType }, navArgument("target") { type = NavType.StringType; defaultValue = "" })) { entry ->
                         val target = entry.arguments?.getString("target").orEmpty()
@@ -500,8 +633,15 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                     composable("ratings") { SeriesRatingsScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("dashboard") { DashboardScreen(vm, { nav.navigate("series/$it") }, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("backup") { BackupScreen(vm) { nav.popBackStack() } }
+                    composable("providers?edit={edit}", arguments = listOf(navArgument("edit") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    })) { entry ->
+                        val edit = ComicProvider.entries.firstOrNull { it.name == entry.arguments?.getString("edit") }
+                        DataProvidersScreen(vm, edit) { nav.popBackStack() }
+                    }
                     composable("settings") {
-                        SettingsV2Screen(vm, { nav.navigate("backup") }, language, onLanguage,
+                        SettingsV2Screen(vm, { nav.navigate("backup") }, { nav.navigate("providers") }, language, onLanguage,
                             onTutorial = { tutorial = TutorialStep.WELCOME }, onBack = { nav.popBackStack() })
                     }
                 }
@@ -519,32 +659,31 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-@Composable private fun TokenInput(value: String, onChange: (String) -> Unit) {
-    val strings = LocalContext.current.resources
-    var visible by remember { mutableStateOf(false) }
-    OutlinedTextField(value, onChange, label = { Text(strings.getString(R.string.ui_personal_metron_api_token)) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(if (visible) strings.getString(R.string.ui_hide) else strings.getString(R.string.ui_show)) } })
-}
-
-@Composable private fun WelcomeScreen(vm: PanelViewModel, onBackup: () -> Unit, onDone: () -> Unit) {
-    val strings = LocalContext.current.resources
-    var name by remember { mutableStateOf("") }; var token by remember { mutableStateOf("") }
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun WelcomeScreen(
+    vm: PanelViewModel, onBackup: () -> Unit, onProvider: (ComicProvider) -> Unit, onDone: () -> Unit
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Image(painterResource(R.drawable.panelpath_logo), contentDescription = null,
-            modifier = Modifier.size(148.dp).align(Alignment.CenterHorizontally), contentScale = ContentScale.Fit)
-        Text(strings.getString(R.string.ui_start_your_journey), style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        Text(strings.getString(R.string.ui_every_story_has_a_path), color = PanelPalette.muted)
-        OutlinedTextField(name, { name = it }, label = { Text(strings.getString(R.string.ui_profile_name)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Text(strings.getString(R.string.ui_panelpath_uses_the_metron_comic_book_database_to_retrieve_co))
-        TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://metron.cloud/"))) }) { Text(strings.getString(R.string.ui_visit_metron)) }
-        TokenInput(token, { token = it })
-        Button(onClick = { vm.validateToken(token) { vm.createProfile(name, onDone) } }, enabled = !busy && name.isNotBlank() && token.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (busy) strings.getString(R.string.ui_validating) else strings.getString(R.string.ui_validate_token_and_continue)) }
-        TextButton(onClick = { vm.createProfile(name, onDone) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(strings.getString(R.string.ui_continue_offline)) }
-        TextButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) { Text(strings.getString(R.string.ui_import_backup)) }
-        Spacer(Modifier.height(18.dp))
+            modifier = Modifier.size(128.dp).align(Alignment.CenterHorizontally), contentScale = ContentScale.Fit)
+        Text(stringResource(R.string.ui_start_your_journey), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.provider_welcome), color = PanelPalette.muted)
+        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.ui_profile_name)) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true)
+        Button(onClick = { vm.createProfile(name, onDone) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth(),
+            colors = panelActionColors()) { Text(stringResource(R.string.provider_guest_start)) }
+        ComicProvider.entries.forEach { provider ->
+            OutlinedButton(onClick = { vm.createProfile(name) { onProvider(provider) } },
+                enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.provider_connect_to, provider.label))
+            }
+        }
+        TextButton(onClick = { vm.createProfile(name, onDone) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.provider_later))
+        }
+        TextButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ui_import_backup)) }
     }
 }
 
@@ -641,79 +780,5 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         Text(strings.getString(R.string.ui_source, issue.source.displayName(strings)))
         StatusPicker(issue.status) { vm.setStatus(issue, it) }
         OutlinedButton(onClick = { vm.remove(issue, onDone) }) { Text(strings.getString(R.string.ui_remove_from_library)) }
-    }
-}
-
-@Composable private fun SearchScreen(vm: PanelViewModel, onSeries: (Int) -> Unit, onSettings: () -> Unit) {
-    val strings = LocalContext.current.resources
-    val hasToken by vm.hasToken.collectAsStateWithLifecycle(); val results by vm.searchResults.collectAsStateWithLifecycle(); val next by vm.searchHasNext.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text(strings.getString(R.string.ui_search_metron), style = MaterialTheme.typography.headlineMedium)
-        if (!hasToken) { Text(strings.getString(R.string.ui_online_search_needs_your_personal_metron_token_your_local_li)); Button(onClick = onSettings) { Text(strings.getString(R.string.ui_configure_token)) }; return@Column }
-        OutlinedTextField(query, { query = it; vm.search(it) }, label = { Text(strings.getString(R.string.ui_search_marvel_series)) }, modifier = Modifier.fillMaxWidth())
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (query.isNotBlank() && !busy && results.isEmpty()) Text(strings.getString(R.string.ui_no_matching_series_yet))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(results, key = { it.id }) { series -> IssueCard(series.series.orEmpty(), series.publisher?.name.orEmpty(), series.yearBegan?.toString().orEmpty(), null, strings.getString(R.string.ui_issues, series.issueCount ?: 0)) { onSeries(series.id) } }
-            if (next) item { TextButton(onClick = vm::loadMoreSeries) { Text(strings.getString(R.string.ui_load_more)) } }
-        }
-    }
-}
-
-@Composable private fun SeriesScreen(vm: PanelViewModel, id: Int, onIssue: (Int) -> Unit) {
-    val strings = LocalContext.current.resources
-    LaunchedEffect(id) { vm.openSeries(id) }
-    val issues by vm.seriesIssues.collectAsStateWithLifecycle(); val next by vm.issuesHasNext.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text(strings.getString(R.string.ui_series_issues), style = MaterialTheme.typography.headlineMedium)
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (!busy && issues.isEmpty()) Text(strings.getString(R.string.ui_no_issues_found))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(issues, key = { it.id }) { issue -> IssueCard(issue.issue ?: issue.series?.name.orEmpty(), issue.series?.name.orEmpty(), issue.number.orEmpty(), issue.image, issue.coverDate?.displayDate(strings).orEmpty()) { onIssue(issue.id) } }
-            if (next) item { TextButton(onClick = vm::loadMoreIssues) { Text(strings.getString(R.string.ui_load_more)) } }
-        }
-    }
-}
-
-@Composable private fun RemoteIssueScreen(vm: PanelViewModel, id: Int, onDone: () -> Unit) {
-    val strings = LocalContext.current.resources
-    LaunchedEffect(id) { vm.openIssue(id) }
-    val issue by vm.selectedIssue.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle(); val all by vm.issues.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        issue?.let { data ->
-            data.image?.let { AsyncImage(it, strings.getString(R.string.ui_cover), Modifier.height(240.dp).fillMaxWidth()) }
-            Text(data.issue ?: data.series?.name.orEmpty(), style = MaterialTheme.typography.headlineMedium)
-            Text("${data.series?.name.orEmpty()} · #${data.number.orEmpty()}")
-            data.coverDate?.let { Text(strings.getString(R.string.ui_cover_date, it.displayDate(strings))) }; data.desc?.let { Text(it) }
-            Text(strings.getString(R.string.ui_metadata_metron_comic_book_database))
-            val saved = all.find { it.metronId == data.id }
-            if (saved == null) Button(onClick = { vm.saveMetron(data, onDone) }) { Text(strings.getString(R.string.ui_add_to_library)) }
-            else { Text(strings.getString(R.string.ui_already_saved, saved.status.label())); StatusPicker(saved.status) { vm.setStatus(saved, it) } }
-        }
-    }
-}
-
-@Composable private fun SettingsScreen(vm: PanelViewModel) {
-    val strings = LocalContext.current.resources
-    val profile by vm.profile.collectAsStateWithLifecycle(); val hasToken by vm.hasToken.collectAsStateWithLifecycle(); val busy by vm.busy.collectAsStateWithLifecycle()
-    var name by remember(profile?.name) { mutableStateOf(profile?.name.orEmpty()) }; var token by remember { mutableStateOf("") }
-    val context = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(strings.getString(R.string.ui_settings), style = MaterialTheme.typography.headlineMedium)
-        Text(strings.getString(R.string.ui_local_profile), style = MaterialTheme.typography.titleLarge)
-        OutlinedTextField(name, { name = it }, label = { Text(strings.getString(R.string.ui_profile_name)) }, modifier = Modifier.fillMaxWidth())
-        Button(onClick = { vm.rename(name) }, enabled = name.isNotBlank()) { Text(strings.getString(R.string.ui_save_name)) }
-        HorizontalDivider()
-        Text(strings.getString(R.string.ui_metron_api), style = MaterialTheme.typography.titleLarge)
-        Text(if (hasToken) strings.getString(R.string.ui_token_configured) else strings.getString(R.string.ui_no_token_configured))
-        TokenInput(token, { token = it })
-        Button(onClick = { vm.validateToken(token) { token = "" } }, enabled = token.isNotBlank() && !busy) { Text(if (hasToken) strings.getString(R.string.ui_validate_and_replace) else strings.getString(R.string.ui_validate_and_save)) }
-        if (hasToken) { OutlinedButton(onClick = vm::testToken, enabled = !busy) { Text(strings.getString(R.string.ui_test_connection)) }; TextButton(onClick = vm::removeToken) { Text(strings.getString(R.string.ui_remove_token)) } }
-        HorizontalDivider()
-        Text(strings.getString(R.string.ui_panelpath, BuildConfig.VERSION_NAME))
-        Text(strings.getString(R.string.ui_comic_metadata_provided_by_the_metron_comic_book_database))
-        TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://metron.cloud/docs/"))) }) { Text(strings.getString(R.string.ui_metron_api_documentation)) }
     }
 }

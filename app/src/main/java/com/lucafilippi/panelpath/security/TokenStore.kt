@@ -10,9 +10,12 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-class TokenStore(context: Context) {
-    private val prefs = context.getSharedPreferences("credential_ciphertext", Context.MODE_PRIVATE)
-    private val alias = "panelpath_metron_token"
+class TokenStore(
+    context: Context,
+    preferenceName: String = "credential_ciphertext",
+    private val alias: String = "panelpath_metron_token"
+) {
+    private val prefs = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
     private val keystore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
     private fun key(): SecretKey {
         (keystore.getKey(alias, null) as? SecretKey)?.let { return it }

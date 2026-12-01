@@ -3,6 +3,7 @@ package com.lucafilippi.panelpath
 import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.lucafilippi.panelpath.data.ComicProvider
 import com.lucafilippi.panelpath.data.GoalPeriod
 import com.lucafilippi.panelpath.data.LibraryFilter
 import com.lucafilippi.panelpath.data.LibrarySort
@@ -64,10 +65,8 @@ internal fun goalPeriodLabel(value: String, strings: Resources) = strings.getStr
     GoalPeriod.LIFETIME -> R.string.goal_lifetime
 })
 
-internal fun SourceType.displayName(strings: Resources) = strings.getString(when (this) {
-    SourceType.MANUAL -> R.string.source_manual
-    SourceType.METRON -> R.string.source_metron
-})
+internal fun SourceType.displayName(strings: Resources) =
+    ComicProvider.entries.firstOrNull { it.source == this }?.label ?: strings.getString(R.string.source_manual)
 
 internal fun bulkActions(strings: Resources) = listOf("Read", "Unread", "Queue", "Remove")
     .map { it to bulkActionLabel(it, strings) }

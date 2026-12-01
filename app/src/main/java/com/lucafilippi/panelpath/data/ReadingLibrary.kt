@@ -6,7 +6,7 @@ enum class LibrarySort { TITLE_ASC, TITLE_DESC, RECENTLY_ADDED, RECENTLY_READ, P
 data class SeriesReadingProgress(val series: SavedSeries, val issues: List<SavedIssue>, val completed: Int, val nextIssue: SavedIssue?)
 
 fun seriesReadingProgress(series: SavedSeries, issues: List<SavedIssue>): SeriesReadingProgress {
-    val members = issues.distinctBy { it.id }.filter { it.metronSeriesId == series.metronId }
+    val members = issues.distinctBy { it.id }.filter { series.matchesCatalogId(it.metronSeriesId) }
         .sortedWith(compareBy<SavedIssue>({ it.number.toDoubleOrNull() ?: Double.MAX_VALUE }, { it.number }, { it.addedAt }))
     return SeriesReadingProgress(series, members, members.count { it.status == ReadingStatus.COMPLETED },
         members.firstOrNull { it.status != ReadingStatus.COMPLETED })

@@ -12,14 +12,14 @@ class BackupFormatsTest {
 
     @Test fun metronListAndDetailNamesAndIssueTitlesAreMapped() {
         val gson = Gson()
-        val list = gson.fromJson("""{"id":2392,"series":"A comic series","volume":2,"year_began":1998}""", SeriesDto::class.java)
-        val detail = gson.fromJson("""{"id":2392,"name":"A comic series","volume":2,"year_began":1998}""", SeriesDto::class.java)
+        val list = gson.fromJson("""{"id":2392,"series":"A comic series","volume":2,"year_began":1998}""", MetronSeries::class.java).catalog()
+        val detail = gson.fromJson("""{"id":2392,"name":"A comic series","volume":2,"year_began":1998}""", MetronSeries::class.java).catalog()
         assertEquals(list, detail)
-        val issue = gson.fromJson("""{"id":42,"title":"The Beginning","name":["First story"],"series":{"id":2392,"name":"A comic series","volume":2}}""", IssueDto::class.java)
+        val issue = gson.fromJson("""{"id":42,"title":"The Beginning","name":["First story"],"series":{"id":2392,"name":"A comic series","volume":2}}""", MetronIssue::class.java).catalog()
         assertEquals("The Beginning", issue.officialTitle())
         assertEquals(2, issue.series?.volume)
         assertEquals("A comic series", SavedSeries(metronId = 2392, title = "A comic series")
-            .withMetadata(SeriesDto(2392, "Series #2392")).title)
+            .withMetadata(CatalogSeries(2392, "Series #2392")).title)
         assertEquals("Issue title unavailable", "Issue #42".issueLabel())
     }
 
@@ -32,7 +32,7 @@ class BackupFormatsTest {
 
     @Test fun invalidStructureOrReferencesAreRejected() {
         val valid = StringWriter().also { writeBackup(backup(), it) }.toString()
-        listOf("{}", valid.replace("\"schemaVersion\":1", "\"schemaVersion\":2"), valid.replace("\"issues\":[]", "\"issues\":[{}]")).forEach {
+        listOf("{}", valid.replace("\"schemaVersion\":2", "\"schemaVersion\":3"), valid.replace("\"issues\":[]", "\"issues\":[{}]")).forEach {
             assertThrows(Exception::class.java) { readBackup(it.byteInputStream()) }
         }
         assertThrows(IllegalArgumentException::class.java) {

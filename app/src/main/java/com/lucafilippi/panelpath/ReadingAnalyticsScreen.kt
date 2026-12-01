@@ -72,7 +72,10 @@ import java.time.temporal.ChronoUnit
     var oldestFirst by rememberSaveable { mutableStateOf(false) }
     val catalogIssues = remember(issues, series) {
         val parents = series.associateBy { it.metronId }
-        issues.map { issue -> val parent = parents[issue.metronSeriesId]; issue.copy(publisher = issue.publisher ?: parent?.publisher, series = issue.series.ifBlank { parent?.title.orEmpty() }) }
+        issues.withCanonicalSeries(series).map { issue ->
+            val parent = parents[issue.metronSeriesId]
+            issue.copy(publisher = issue.publisher ?: parent?.publisher, series = issue.series.ifBlank { parent?.title.orEmpty() })
+        }
     }
     val byId = remember(catalogIssues) { catalogIssues.associateBy { it.id } }
     val sagaIssueIds = remember(sagaId, entries, tracked) { sagaId?.let { id -> sagaOrderedIssueIds(entries.filter { it.sagaId == id }, tracked).toSet() } }

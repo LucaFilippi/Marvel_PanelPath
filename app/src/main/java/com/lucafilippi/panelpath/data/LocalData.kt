@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 import java.util.UUID
 
 enum class ReadingStatus { WANT_TO_READ, READING, COMPLETED }
-enum class SourceType { MANUAL, METRON }
+enum class SourceType { MANUAL, METRON, GCD, COMIC_VINE }
 
 @Entity(tableName = "issues", indices = [Index(value = ["metronId"], unique = true)])
 data class SavedIssue(
@@ -37,7 +37,12 @@ data class SavedIssue(
     @ColumnInfo(defaultValue = "0") val queued: Boolean = false,
     @ColumnInfo(defaultValue = "-1") val queuePosition: Int = -1,
     val volume: Int? = null,
-    val publicationDate: String? = null
+    val publicationDate: String? = null,
+    val linkedMetronId: Int? = null,
+    val gcdId: Int? = null,
+    val comicVineId: Int? = null,
+    val seriesStartYear: Int? = null,
+    val coverVariant: String? = null
 )
 
 @Dao interface IssueDao {
@@ -53,6 +58,8 @@ data class SavedIssue(
     @Query("SELECT * FROM issues ORDER BY modifiedAt DESC") fun observeAll(): Flow<List<SavedIssue>>
     @Query("SELECT * FROM issues WHERE id = :id LIMIT 1") suspend fun byId(id: String): SavedIssue?
     @Query("SELECT * FROM issues WHERE metronId = :id LIMIT 1") suspend fun byMetronId(id: Int): SavedIssue?
+    @Query("SELECT * FROM issues WHERE metronId IN (:keys) OR linkedMetronId = :metron OR gcdId = :gcd OR comicVineId = :comicVine")
+    suspend fun byCatalogLinks(keys: List<Int>, metron: Int?, gcd: Int?, comicVine: Int?): List<SavedIssue>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(issue: SavedIssue): Long
     @Update suspend fun update(issue: SavedIssue)
     @Delete suspend fun delete(issue: SavedIssue)
@@ -73,7 +80,7 @@ class IssueConverters {
     @TypeConverter fun toStatus(value: String) = ReadingStatus.valueOf(value)
 }
 
-@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class, BackupPreferences::class], version = 5, exportSchema = true)
+@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class, BackupPreferences::class], version = 6, exportSchema = true)
 @TypeConverters(IssueConverters::class, SagaEntryConverters::class)
 abstract class PanelDatabase : RoomDatabase() {
     abstract fun backup(): BackupDao
@@ -110,7 +117,7 @@ abstract class PanelDatabase : RoomDatabase() {
         @Volatile private var instance: PanelDatabase? = null
         fun get(context: Context): PanelDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, PanelDatabase::class.java, "panelpath.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5).build().also { instance = it }
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6).build().also { instance = it }
         }
     }
 }
@@ -118,7 +125,7 @@ abstract class PanelDatabase : RoomDatabase() {
 class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase? = null) {
     val issues = dao.observeAll()
     suspend fun get(id: String) = dao.byId(id)
-    suspend fun findMetron(id: Int) = dao.byMetronId(id)
+    suspend fun findCatalogIssue(id: Int) = dao.byMetronId(id)
     suspend fun add(issue: SavedIssue): Long {
         if (db == null) return dao.insert(issue)
         return db.withTransaction {
@@ -146,23 +153,37 @@ class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase
         val now = System.currentTimeMillis()
         dao.setRating(issue.id, rating, if (rating == null) null else now, now)
     }
-    suspend fun ensureRemote(dto: IssueDto, inLibrary: Boolean = false): SavedIssue {
-        val existing = dao.byMetronId(dto.id)
+    suspend fun ensureRemote(dto: CatalogIssue, inLibrary: Boolean = false): SavedIssue {
+        return if (db == null) persistRemote(dto, inLibrary) else db.withTransaction { persistRemote(dto, inLibrary) }
+    }
+
+    private suspend fun persistRemote(dto: CatalogIssue, inLibrary: Boolean): SavedIssue {
+        val provider = requireNotNull(ComicProvider.fromKey(dto.id))
+        val links = dto.links.withKey(dto.id)
+        val matches = dao.byCatalogLinks(links.keys(), links.metron, links.gcd, links.comicVine)
+            .filter { it.catalogLinks().keys().any(links.keys()::contains) }
+        val existing = matches.firstOrNull { it.metronId == dto.id }
+            ?: matches.singleOrNull()?.takeIf { it.catalogLinks().compatible(links) }
         if (existing != null) {
-            if (db != null) db.withTransaction {
-                dao.byId(existing.id)?.let { dao.update(it.withMetadata(dto)) }
-            } else dao.fillRemoteMetadata(existing.id, dto.series?.id, dto.image, dto.desc)
-            if (inLibrary && !existing.inLibrary) dao.setInLibrary(existing.id, true, System.currentTimeMillis())
-            return dao.byMetronId(dto.id) ?: existing
+            val enriched = if (existing.metronId == dto.id) existing.withMetadata(dto) else existing
+            val safeLinks = if (matches.size == 1 && existing.catalogLinks().compatible(links)) links else CatalogLinks()
+            val updated = enriched.addCatalogLinks(safeLinks).copy(
+                inLibrary = existing.inLibrary || inLibrary,
+                modifiedAt = if (inLibrary && !existing.inLibrary) System.currentTimeMillis() else existing.modifiedAt
+            )
+            dao.update(updated)
+            return updated
         }
-        val issue = SavedIssue(source = SourceType.METRON, metronId = dto.id,
-            title = dto.officialTitle() ?: "",
+        val issue = SavedIssue(source = provider.source, metronId = dto.id, title = dto.officialTitle().orEmpty(),
             series = dto.series?.name.orEmpty(), number = dto.number.orEmpty(),
-            year = dto.coverDate?.take(4)?.toIntOrNull(), image = dto.image,
-            description = dto.desc, publisher = dto.publisher?.name ?: dto.series?.publisher?.name, inLibrary = inLibrary,
-            metronSeriesId = dto.series?.id?.takeIf { it > 0 }, volume = dto.series?.volume, publicationDate = dto.coverDate)
+            year = dto.coverDate?.take(4)?.toIntOrNull(), image = dto.image, description = dto.desc,
+            publisher = dto.publisher?.name ?: dto.series?.publisher?.name, inLibrary = inLibrary,
+            metronSeriesId = dto.series?.id?.takeIf { ComicProvider.fromKey(it) != null },
+            volume = dto.series?.volume, publicationDate = dto.coverDate,
+            seriesStartYear = dto.series?.yearBegan, coverVariant = dto.variant)
+            .addCatalogLinks(if (matches.isEmpty()) links else CatalogLinks().withKey(dto.id))
         val inserted = dao.insert(issue)
-        return if (inserted == -1L) dao.byMetronId(dto.id) ?: issue else issue
+        return if (inserted == -1L) requireNotNull(dao.byMetronId(dto.id)) else issue
     }
 }
 

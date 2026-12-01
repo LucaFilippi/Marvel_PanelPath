@@ -101,7 +101,7 @@ internal fun LanguageOptions(selected: PanelLanguage, onSelect: (PanelLanguage) 
 internal enum class TutorialStep(val route: String, @StringRes val title: Int, @StringRes val detail: Int) {
     WELCOME("home", R.string.tutorial_welcome, R.string.tutorial_welcome_detail),
     NAVIGATION("library", R.string.tutorial_navigation, R.string.tutorial_navigation_detail),
-    SEARCH("search", R.string.tutorial_search, R.string.tutorial_search_detail),
+    SEARCH("search", R.string.tutorial_search, R.string.provider_tutorial_search),
     LIBRARY("library", R.string.tutorial_library, R.string.tutorial_library_detail),
     SAGAS("sagas", R.string.tutorial_sagas, R.string.tutorial_sagas_detail),
     DASHBOARD("dashboard", R.string.tutorial_dashboard, R.string.tutorial_dashboard_detail),

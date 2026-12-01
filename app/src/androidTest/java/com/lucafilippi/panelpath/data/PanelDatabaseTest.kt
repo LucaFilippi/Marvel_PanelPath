@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import com.google.gson.JsonParser
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -16,6 +17,42 @@ class PanelDatabaseTest {
     private val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private var database: PanelDatabase? = null
     @After fun close() { database?.close() }
+
+    @Test fun migrationFromPublicBetaKeepsProfileRelationsAndReadingData() = runBlocking {
+        val name = "migration-public-beta.db"
+        context.deleteDatabase(name)
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val schema = assets.open("com.lucafilippi.panelpath.data.PanelDatabase/5.json")
+            .bufferedReader().use { JsonParser.parseReader(it).asJsonObject.getAsJsonObject("database") }
+        context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { old ->
+            schema.getAsJsonArray("entities").forEach { value ->
+                val entity = value.asJsonObject
+                val table = entity.get("tableName").asString
+                val create = entity.get("createSql").asString.replace("\${TABLE_NAME}", table)
+                old.execSQL(create)
+                entity.getAsJsonArray("indices").forEach {
+                    old.execSQL(it.asJsonObject.get("createSql").asString.replace("\${TABLE_NAME}", table))
+                }
+            }
+            old.execSQL("INSERT INTO issues (id,source,metronId,title,series,number,status,addedAt,modifiedAt,metronSeriesId,rating) VALUES ('kept','METRON',42,'Issue','Series','1','COMPLETED',1,2,9,5)")
+            old.execSQL("INSERT INTO saved_series (id,metronId,title,savedAt,favorite) VALUES ('series',9,'Series',1,1)")
+            old.execSQL("INSERT INTO backup_preferences (`key`,libraryTab,libraryFilter,librarySort,profileId,profileName,profileCreated) VALUES (0,2,'ALL','TITLE_ASC','profile','Reader',1)")
+            old.version = 5
+        }
+        val migrated = Room.databaseBuilder(context, PanelDatabase::class.java, name)
+            .addMigrations(CATALOG_MIGRATION_5_6).build()
+        database = migrated
+        val issue = requireNotNull(migrated.issues().byId("kept"))
+        assertEquals(CatalogLinks(metron = 42), issue.catalogLinks())
+        assertEquals(5, issue.rating)
+        assertEquals(ReadingStatus.COMPLETED, issue.status)
+        assertTrue(requireNotNull(migrated.sagas().seriesById("series")).favorite)
+        assertEquals("Reader", migrated.backup().preferences()?.profileName)
+        migrated.close()
+        database = null
+        context.deleteDatabase(name)
+        Unit
+    }
 
     @Test fun migrationV2ToV3PreservesIssueAndSeriesAndAddsDefaults() {
         val name = "migration-v2-v3.db"
@@ -37,7 +74,7 @@ class PanelDatabaseTest {
         old.execSQL("INSERT INTO issues VALUES ('kept','MANUAL',NULL,'Kept','','',NULL,NULL,NULL,NULL,'COMPLETED',1,2,3,1,4,4,NULL)")
         old.execSQL("INSERT INTO saved_series VALUES ('series',5,'Series',NULL,NULL,NULL,NULL,1,1,1)")
         old.version = 2; old.close()
-        database = Room.databaseBuilder(context, PanelDatabase::class.java, name).addMigrations(PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5).build()
+        database = Room.databaseBuilder(context, PanelDatabase::class.java, name).addMigrations(PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6).build()
         val issue = runBlocking { database!!.issues().byId("kept")!! }
         assertTrue(issue.queued.not()); assertEquals(-1, issue.queuePosition)
         assertEquals(ReadingStatus.COMPLETED, issue.status); assertEquals(4, issue.rating)
@@ -55,7 +92,7 @@ class PanelDatabaseTest {
         old.version = 1
         old.close()
         database = Room.databaseBuilder(context, PanelDatabase::class.java, name)
-            .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5).build()
+            .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6).build()
         val issue = database!!.issues().byId("old")
         assertNotNull(issue)
         assertEquals(ReadingStatus.COMPLETED, issue!!.status)
@@ -74,11 +111,11 @@ class PanelDatabaseTest {
         val db = database!!
         val sagas = SagaRepository(db)
         val library = LibraryRepository(db.issues(), db)
-        val dto = SeriesDto(id = 8, series = "Civil War", yearBegan = 2006, publisher = PublisherDto(1, "Marvel"), issueCount = 2)
+        val dto = CatalogSeries(id = 8, series = "Civil War", yearBegan = 2006, publisher = CatalogPublisher(1, "Marvel"), issueCount = 2)
         val series = sagas.saveSeries(dto)
         assertEquals(series.id, sagas.saveSeries(dto).id)
-        val first = IssueDto(id = 101, series = IssueSeriesDto(8, "Civil War"), number = "1", issue = "Civil War #1")
-        val second = IssueDto(id = 102, series = IssueSeriesDto(8, "Civil War"), number = "2", issue = "Civil War #2")
+        val first = CatalogIssue(id = 101, series = CatalogIssueSeries(8, "Civil War"), number = "1", issue = "Civil War #1")
+        val second = CatalogIssue(id = 102, series = CatalogIssueSeries(8, "Civil War"), number = "2", issue = "Civil War #2")
         val sagaA = sagas.createSaga("Saga MCU", "Personal order")
         val sagaB = sagas.createSaga("Marvel Essentials", "")
         sagas.addSeries(sagaA.id, dto, listOf(first, second))

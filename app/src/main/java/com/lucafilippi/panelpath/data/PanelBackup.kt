@@ -81,7 +81,7 @@ class AppPreferences(private val context: Context, private val db: PanelDatabase
 
 data class PanelBackup(
     val format: String = "PanelPath",
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = 2,
     val appVersion: String,
     val exportedAt: String = Instant.now().toString(),
     val issues: List<SavedIssue>,
@@ -100,7 +100,8 @@ class BackupRepository(private val db: PanelDatabase, private val version: Strin
     suspend fun snapshot() = db.withTransaction { snapshotRows() }
 
     private suspend fun snapshotRows(): PanelBackup = with(db.backup()) {
-        PanelBackup(appVersion = version, issues = issues(), series = series(), sagas = sagas(), entries = entries(),
+        PanelBackup(appVersion = version, issues = issues().map { it.addCatalogLinks(CatalogLinks()) },
+            series = series().map { it.addCatalogLinks(CatalogLinks()) }, sagas = sagas(), entries = entries(),
             tracked = tracked(), events = events(), goals = goals(), preferences = preferences() ?: BackupPreferences())
     }
 
@@ -164,7 +165,7 @@ class BackupRepository(private val db: PanelDatabase, private val version: Strin
                 favorite = current.favorite || row.favorite, inLibrary = current.inLibrary || row.inLibrary,
                 year = current.year ?: row.year, volume = current.volume ?: row.volume, image = current.image ?: row.image,
                 publisher = current.publisher ?: row.publisher, description = current.description ?: row.description,
-                issueCount = current.issueCount ?: row.issueCount))
+                issueCount = current.issueCount ?: row.issueCount).addCatalogLinks(row.catalogLinks()))
         }
         incoming.issues.forEach { row ->
             val current = issuesById[issueIds.getValue(row.id)] ?: return@forEach
@@ -176,7 +177,9 @@ class BackupRepository(private val db: PanelDatabase, private val version: Strin
                 rating = rating.rating, ratingUpdatedAt = rating.ratingUpdatedAt,
                 year = current.year ?: row.year, volume = current.volume ?: row.volume, publicationDate = current.publicationDate ?: row.publicationDate,
                 image = current.image ?: row.image, description = current.description ?: row.description, publisher = current.publisher ?: row.publisher,
-                metronSeriesId = current.metronSeriesId ?: row.metronSeriesId))
+                metronSeriesId = current.metronSeriesId ?: row.metronSeriesId,
+                coverVariant = current.coverVariant ?: row.coverVariant,
+                seriesStartYear = current.seriesStartYear ?: row.seriesStartYear).addCatalogLinks(row.catalogLinks()))
         }
         val log = ReadingLogRepository(db)
         newEvents.map { it.issueId }.distinct().forEach { log.normalize(it); log.synchronize(it) }

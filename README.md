@@ -1,25 +1,29 @@
 # PanelPath
 
-**Your comics. Your journey.** PanelPath is a free, open-source Android app for organizing and tracking Marvel comic book readings. **Beta 1.0.0** is the first public test version, with English (United States), Portuguese (Brazil), and a guided tutorial. [Download the beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.0-beta).
+**Your comics. Your journey.** PanelPath is a free, open-source Android app for organizing and tracking Marvel comic book readings. **Beta 1.0.1** adds multiple sources for online search, including guest access through the Grand Comics Database. The interface is available in English and Brazilian Portuguese. [Download the beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.1-beta).
 
 ## Install on Android
 
-1. Download the signed APK from the [Beta 1.0.0 release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.0-beta) on a device running Android 8.0 or newer.
-2. Open the APK and follow Android's installation prompts. If you have the official 0.6.0 build, install the beta over it to keep your data.
-3. Open PanelPath, confirm your language, and follow or skip the tutorial. Use **Settings → Language** and **Settings → Help & Tutorial** to change these choices later.
+1. Download the signed APK from the [Beta 1.0.1 release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.1-beta) on a device running Android 8.0 or newer.
+2. Open the APK and follow Android's installation prompts. Install over the official Beta 1.0.0 to keep your library and settings.
+3. On a new installation, confirm your language, follow or skip the tutorial, and choose **Start without an external account** to search as a guest. Use **Settings → Language** and **Settings → Help & Tutorial** to change these choices later.
 
 Back up your reading data periodically during the beta. Please use [GitHub Issues](https://github.com/LucaFilippi/Marvel_PanelPath/issues) for bugs and suggestions. PanelPath is an independent project with no official affiliation with or endorsement from Marvel or Disney.
 
 ## Português (Brasil)
 
-O PanelPath é um aplicativo Android gratuito e de código aberto para organizar e acompanhar leituras de quadrinhos da Marvel. A **Beta 1.0.0** traz português brasileiro, inglês e um tutorial que passa pelas principais telas do aplicativo.
+O PanelPath é um aplicativo Android gratuito e de código aberto para organizar e acompanhar leituras de quadrinhos da Marvel. A **Beta 1.0.1** adiciona o Grand Comics Database e o Comic Vine à busca, com opção de usar o GCD como visitante.
 
-- Busque quadrinhos e séries no Metron com seu token pessoal. A biblioteca manual funciona off-line.
+- Busque quadrinhos e séries da Marvel no Metron, no Grand Comics Database ou no Comic Vine. A biblioteca funciona off-line.
 - Organize a coleção, marque e avalie edições, monte sagas e defina ordens de leitura.
 - Acompanhe seu histórico, estatísticas e metas diárias, semanais e mensais.
 - Exporte, importe, mescle ou restaure seus dados em **Configurações → Dados e backup**.
 
-Para instalar, baixe o APK assinado na [release oficial](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.0-beta), abra o arquivo no Android 8.0 ou mais recente e siga as instruções do sistema. Se você usa a versão oficial 0.6.0, instale a beta por cima para manter seus dados. Ao abrir o aplicativo, confirme o idioma e siga ou pule o tutorial. Use **Configurações → Idioma** e **Configurações → Ajuda e tutorial** para alterar essas escolhas.
+Para instalar, baixe o APK assinado na [release oficial](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.1-beta), abra o arquivo no Android 8.0 ou mais recente e siga as instruções do sistema. Para atualizar a Beta 1.0.0 oficial, instale a 1.0.1 por cima e mantenha seus dados. Em uma instalação nova, confirme o idioma, siga ou pule o tutorial e escolha **Começar sem cadastro externo** para usar o GCD como visitante. Use **Configurações → Idioma** e **Configurações → Ajuda e tutorial** para alterar essas escolhas.
+
+Em **Configurações → Provedores de dados**, use seu usuário e senha do Metron, seu e-mail e senha do GCD ou sua chave da API do Comic Vine. O token do Metron já salvo na beta anterior continua disponível. Cada card inclui um guia, teste de conexão e link oficial. No modo **Automático**, o PanelPath segue a ordem definida nas configurações e passa ao próximo serviço disponível quando uma consulta falha. O seletor da busca permite trocar a fonte e manter o termo digitado.
+
+O GCD permite até 30 requisições por hora como visitante e 25 por minuto e 2.000 por dia com conta, enquanto esses limites estiverem vigentes. Para refinar uma busca, use o nome da série e o número da edição, como `Amazing Spider-Man #1`. A ficha da edição é carregada ao abri-la. Capas e outros campos dependem da fonte. O backup JSON inclui IDs e origem dos registros, e a importação aceita backups da beta anterior. As credenciais ficam no dispositivo e são protegidas pelo Android Keystore.
 
 Faça backups periódicos durante a beta e envie sugestões ou relatos pela [aba Issues](https://github.com/LucaFilippi/Marvel_PanelPath/issues). O PanelPath é um projeto independente, sem associação, patrocínio ou afiliação oficial com a Marvel ou a Disney.
 
@@ -28,20 +32,20 @@ Faça backups periódicos durante a beta e envie sugestões ou relatos pela [aba
 - Create one local profile and use the app without an account or internet connection.
 - Add comics manually; mark them Want to Read, Reading, or Completed.
 - Browse the local library offline, filter by status, and view saved and completed counts.
-- Search Marvel publisher series on Metron, browse paginated issues, view issue details, and save issues locally.
+- Search Marvel comics across three providers, browse paginated issues, view details, and save issues locally.
 - Save a whole series as one Library entry without bulk saving its issues; browse its issues and known progress.
 - Create, rename, delete, and reorder local Sagas containing series and individual issues. Include all available issues, specific loaded issues, or a numeric issue range for a series, and edit that membership later.
 - Track Saga progress from unique issues with one reading status shared across the Library and every Saga. Continue Reading opens the next incomplete issue in the saved order.
 - Rate issues from 0 to 5 stars, distinguish 0 from Not Rated, and browse expandable series reviews with filters and sorting.
 - See reading totals, publication year averages, rating distribution, favorite decades, top series, and dated reading activity on the Dashboard.
-- Configure, validate, replace, test, or remove a personal Metron API token.
+- Configure and test individual provider credentials and choose the automatic search order.
 - Choose your language during onboarding or in Settings. Restart the guided tour at any time without changing your collection.
 
 ## Stack and architecture
 
-Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, DataStore, Android Keystore, Retrofit, OkHttp, Coroutines, StateFlow, and Coil. `PanelViewModel` coordinates UI state; `LibraryRepository` owns canonical issue records; `SagaRepository` owns saved series and ordered membership; `ProfileRepository` owns local profile preferences; `MetronRepository` handles documented read-only API calls; `TokenStore` encrypts the token using an Android Keystore AES-GCM key.
+Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, DataStore, Android Keystore, Retrofit, OkHttp, Coroutines, StateFlow, and Coil. `PanelViewModel` coordinates UI state; `LibraryRepository` owns canonical issue records; `SagaRepository` owns saved series and ordered membership; `AppPreferences` owns local profile preferences; `ComicProviderManager` routes catalog requests to provider adapters that return common `CatalogSeries` and `CatalogIssue` models. `ProviderCredentials` uses a separate Android Keystore AES-GCM key per provider.
 
-Room's `issues` table is the single authority for reading status, nullable rating, and activity dates. `inLibrary` distinguishes explicit Library entries from issues kept for a Saga, rating, or completed history. `saved_series` stores one record per Metron series, with its own Library flag. `sagas`, `saga_entries`, and `saga_tracked_issues` store ordered membership. Saga progress deduplicates issue IDs across entries. `reading_events` records first readings and rereads against canonical issue IDs, and `reading_goals` persists goals. Room migrations through schema 5 preserve older library data and preferences. Android string resources provide the English and Brazilian Portuguese interfaces. The confirmed language and tutorial completion are device-local preferences separate from Room and backup data.
+Room's `issues` table is the single authority for reading status, nullable rating, and activity dates. `inLibrary` distinguishes explicit Library entries from issues kept for a Saga, rating, or completed history. `saved_series` stores one record per saved series, with its own Library flag. `sagas`, `saga_entries`, and `saga_tracked_issues` store ordered membership. Saga progress deduplicates issue IDs across entries. `reading_events` records first readings and rereads against canonical issue IDs, and `reading_goals` persists goals. Room migration 5 → 6 adds nullable catalog identifiers, edition details, and series provenance. Existing local UUIDs, collection relationships, and Metron identifiers are retained. Namespaced catalog keys distinguish providers with overlapping numeric IDs. Cross-references provided by Metron can link records when the match is unambiguous. Similar titles, years, issue numbers, and edition metadata can flag a possible duplicate for the reader. Android string resources provide the English and Brazilian Portuguese interfaces. The confirmed language and tutorial completion are device-local preferences separate from Room and backup data.
 
 ## Open in Android Studio
 
@@ -52,25 +56,38 @@ Room's `issues` table is the single authority for reading status, nullable ratin
 
 From a terminal, run `./gradlew assembleDebug` and `./gradlew testDebugUnitTest` (on Windows, use `gradlew.bat`). With an emulator or device connected, run `./gradlew connectedDebugAndroidTest` for Room migration and Saga integration tests.
 
-## Metron token
+## Data providers
 
-Create a free account at [Metron](https://metron.cloud/) and generate a personal token in your account's API Tokens section. Enter it during setup or later in Settings. PanelPath sends it only in the `Authorization: Bearer` header to `https://metron.cloud/api/`. No shared developer token, backend, or cloud account is used. The app validates a candidate with a read-only publisher request before saving it. Online search requires a valid token; manual tracking does not.
+| Provider | Setup | Coverage and limits |
+| --- | --- | --- |
+| Metron | In **Settings → Data providers**, enter your Metron username and password and test the connection. Previously saved bearer tokens are still accepted. | Marvel series and issues, including external identifiers when supplied. [Metron API documentation](https://github.com/Metron-Project/metron/blob/master/api/README.md) |
+| Grand Comics Database | Search as a guest or create a comics.org account, confirm your email, and enter the account email and password in PanelPath. | Marvel and Marvel UK catalog records. GCD currently documents 30 requests/hour for guests and 25/minute and 2,000/day for accounts. Guest access is subject to the provider's policy. [GCD API documentation](https://github.com/GrandComicsDatabase/gcd-django/wiki/API) |
+| Comic Vine | Sign in to Comic Vine, copy your personal key from its API page, and paste it into PanelPath. | Alternative source for Marvel volumes, issues, descriptions, and covers where available. PanelPath spaces requests and caps them conservatively. [Comic Vine API documentation](https://comicvine.gamespot.com/api/documentation) |
 
-The encrypted token is kept in app-private storage with a Keystore key. App backup is disabled. This reduces accidental exposure but cannot guarantee protection on a compromised device. Do not include tokens in issues, screenshots, logs, or commits.
+### How does automatic search work?
 
-## Metron API and attribution
+The default priority is **Metron → Grand Comics Database → Comic Vine**. Automatic mode skips services that require credentials you have yet to configure. When a service fails or is rate limited, the app tries the next available provider if fallback is enabled. A successful empty result can be retried in another provider using the same search term. Results and issue pagination stay with their source. You can change the priority, select a provider directly, or disable fallback in **Data providers**.
 
-Comic metadata and remote covers are provided by the [Metron Comic Book Database](https://metron.cloud/). PanelPath uses Metron's documented series and issue endpoints, publisher-name filter, bearer authentication, and pagination. See the [API documentation](https://github.com/Metron-Project/metron/blob/master/api/README.md). The MIT license in this repository covers only original PanelPath code, not Metron data, cover images, or trademarks.
+### Can I use PanelPath without an external account?
+
+Yes. New users can choose guest access to the GCD while its API offers it. Try a series title, or use a numbered query such as `Amazing Spider-Man #1`. The GCD series API is used for efficient issue previews. Open an issue to load its full catalog details and available cover. The library, reading history, ratings, goals, sagas, and backups remain available offline.
+
+### What is in a backup?
+
+New JSON backups include each local UUID, catalog identifiers and metadata provenance. The importer also reads older JSON backups. Credentials are encrypted in app-private Android storage and are excluded from exports. Catalog responses are cached briefly in memory to reduce repeat requests. User-saved records stay on the device for offline reading management.
+
+### Attribution and licenses
+
+Metadata and cover links come from the provider identified on each record. Original PanelPath code uses the repository's MIT license. GCD metadata is CC BY-SA 4.0 except where noted. Cover rights remain with their respective rights holders, and GCD thumbnails are used for identification. Comic Vine data is used for this non-commercial app under its API terms. Use the source links in the app to open provider records. [Metron](https://metron.cloud/), [Grand Comics Database](https://www.comics.org/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), [Comic Vine](https://comicvine.gamespot.com/api/).
 
 ## Limitations
 
-- Online search requires the user's own Metron token and a network connection.
 - Only one local profile is supported.
-- Saved metadata stays in the local Room database; it is not synchronized with Metron collections.
-- Search is focused on series whose publisher name matches Marvel in Metron's metadata.
+- Saved metadata stays in the local Room database and does not synchronize with provider accounts.
+- Publisher filters focus on Marvel and supported imprints. Catalog coverage and issue numbering can vary by provider.
 - Adding all issues of a large series may take time and requires a network connection; the operation can be cancelled and commits membership only after all pages load. Selecting specific issues uses the pages currently loaded or previously cached local issues.
-- Offline series browsing shows locally recorded issues. A Metron connection is required to discover additional issues.
-- A series percentage is withheld when older issue records have not yet been associated with a Metron series ID.
+- Offline series browsing shows locally recorded issues. A connection to the record's catalog is required to discover additional issues.
+- A series percentage is withheld when older issue records have not yet been associated with a catalog series ID.
 - Historical activity uses recorded completion dates only. Older completed issues without dates are counted in totals but excluded from the monthly timeline.
 - Publication year insights require an issue publication year. Unidentified manual series are grouped by their entered title and year.
 - The app has no comic reader, downloads, or cloud backup.
@@ -103,7 +120,7 @@ Também foram verificadas no emulador as cinco abas, os estados vazios, os formu
 
 ## Data & Backup (0.5.1)
 
-In Settings, open **Data & Backup** to save complete JSON backups or UTF-8 reading data and statistics CSVs. The Android file picker controls the destination. Use Share after exporting to send an exported copy. JSON includes schema and app versions, a timestamp, connected data with original IDs, and personal preferences. Metron credentials are never read by the export code. Keep personal backup files private.
+In Settings, open **Data & Backup** to save complete JSON backups or UTF-8 reading data and statistics CSVs. The Android file picker controls the destination. Use Share after exporting to send an exported copy. JSON includes schema and app versions, a timestamp, original IDs, and personal preferences. Provider credentials are outside the backup data. Keep personal backup files private.
 
 Open **Import Backup** from Settings or the first-run screen. Preview the validated contents before choosing **Merge Data** or **Restore Backup**. Merge remaps matching Metron IDs, preserves local records on conflict, and combines recorded readings and relationships without importing the same IDs twice. Restore requires confirmation and writes a recoverable on-device safety copy before replacing data. The latest safety copy can be opened on the backup screen. This works offline with JSON files up to 64 MiB. CSVs are for analysis, not restoration.
 
