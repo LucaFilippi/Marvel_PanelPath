@@ -33,7 +33,7 @@ fun seriesRatings(issues: List<SavedIssue>, series: List<SavedSeries>): List<Ser
     }.map { (key, members) ->
         val first = members.first()
         val parent = first.metronSeriesId?.let(saved::get)
-        SeriesRating(key, parent?.title ?: first.series.ifBlank { first.title }, parent?.year ?: first.year,
+        SeriesRating(key, parent?.title.seriesLabel().takeIf { parent != null } ?: first.series.validTitle() ?: first.title.issueLabel(), parent?.year ?: first.year,
             parent?.image ?: members.firstNotNullOfOrNull { it.image }, first.metronSeriesId,
             members.sortedWith(compareBy({ it.number.toDoubleOrNull() ?: Double.MAX_VALUE }, { it.number })),
             parent?.issueCount)

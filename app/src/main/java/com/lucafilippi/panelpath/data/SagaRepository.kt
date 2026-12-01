@@ -13,7 +13,7 @@ class SagaRepository(private val db: PanelDatabase) {
     suspend fun saveSeries(dto: SeriesDto, cover: String? = null): SavedSeries = db.withTransaction {
         val existing = dao.seriesByMetronId(dto.id)
         if (existing != null) {
-            val updated = existing.copy(inLibrary = true, image = existing.image ?: cover,
+            val updated = existing.withMetadata(dto).copy(inLibrary = true, image = existing.image ?: cover,
                 description = existing.description ?: dto.desc, issueCount = dto.issueCount ?: existing.issueCount)
             dao.updateSeries(updated); updated
         } else {
@@ -23,11 +23,13 @@ class SagaRepository(private val db: PanelDatabase) {
     }
 
     suspend fun ensureSeries(dto: SeriesDto, cover: String? = null): SavedSeries = db.withTransaction {
-        dao.seriesByMetronId(dto.id) ?: dto.toSavedSeries(cover, false).also { dao.insertSeries(it) }
+        dao.seriesByMetronId(dto.id)?.withMetadata(dto)?.also { dao.updateSeries(it) } ?: dto.toSavedSeries(cover, false).also { dao.insertSeries(it) }
     }
 
     suspend fun removeSeries(series: SavedSeries) = dao.updateSeries(series.copy(inLibrary = false))
-    suspend fun fillSeriesMetadata(dto: SeriesDto) = dao.fillSeriesMetadata(dto.id, dto.publisher?.name, dto.yearBegan, dto.desc, dto.issueCount)
+    suspend fun fillSeriesMetadata(dto: SeriesDto) = db.withTransaction {
+        dao.seriesByMetronId(dto.id)?.let { dao.updateSeries(it.withMetadata(dto)) }
+    }
     suspend fun fillSeriesCover(metronId: Int, image: String?) = dao.fillSeriesCover(metronId, image)
     suspend fun createSaga(name: String, description: String): Saga {
         require(name.isNotBlank())
@@ -118,6 +120,6 @@ class SagaRepository(private val db: PanelDatabase) {
 }
 
 private fun SeriesDto.toSavedSeries(cover: String?, inLibrary: Boolean) = SavedSeries(
-    metronId = id, title = series ?: "Series #$id", publisher = publisher?.name,
-    year = yearBegan, image = cover, description = desc, issueCount = issueCount, inLibrary = inLibrary
+    metronId = id, title = series.validTitle().orEmpty(), publisher = publisher?.name,
+    year = yearBegan, image = cover, description = desc, issueCount = issueCount, inLibrary = inLibrary, volume = volume
 )

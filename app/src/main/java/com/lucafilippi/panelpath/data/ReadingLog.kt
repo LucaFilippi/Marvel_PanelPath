@@ -140,7 +140,7 @@ class ReadingLogRepository(private val db: PanelDatabase) {
         ordered.forEachIndexed { index, event -> if (event.reread != (index > 0)) db.readings().update(event.copy(reread = index > 0)) }
     }
 
-    private suspend fun synchronize(issueId: String) {
+    internal suspend fun synchronize(issueId: String) {
         val issue = db.issues().byId(issueId) ?: return
         val records = db.readings().forIssue(issueId)
         val latest = records.filter { it.readDate != null }.maxWithOrNull(compareBy<ReadingEvent> { it.readDate }.thenBy { it.readTime ?: "" })

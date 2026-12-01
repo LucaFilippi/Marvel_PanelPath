@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.lucafilippi.panelpath
 
 import androidx.compose.foundation.*
@@ -21,7 +23,7 @@ import java.time.temporal.ChronoUnit
     val b = if (custom) runCatching { ReadingWindow(LocalDate.parse(bStart), LocalDate.parse(bEnd)).also { require(it.end <= today) } }.getOrNull() else window.previous()
     AnalyticsCard("Comparar períodos") {
         Text("Mesmo filtro de série, saga, editora e tipo. O período de comparação pode ficar fora do intervalo principal.", style = MaterialTheme.typography.bodySmall)
-        Row {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!custom, { custom = false }, label = { Text("Anterior equivalente") })
             FilterChip(custom, { custom = true }, label = { Text("Dois intervalos") })
         }
@@ -34,8 +36,10 @@ import java.time.temporal.ChronoUnit
         if (a == null || b == null) Text("Revise os intervalos: datas válidas, em ordem, sem incluir o futuro.", color = MaterialTheme.colorScheme.error)
         else {
             val comparison = compareReadings(events, a, b)
-            Text("A: ${a.start} — ${a.end}: ${comparison.current} leituras")
-            Text("B: ${b.start} — ${b.end}: ${comparison.previous} leituras")
+            AnalyticsMetrics(listOf(
+                "A · ${a.start} — ${a.end}" to "${comparison.current}",
+                "B · ${b.start} — ${b.end}" to "${comparison.previous}"
+            ))
             Text("Diferença: ${comparison.difference} · ${comparison.percent?.let { "${it.display()}%" } ?: "sem base percentual (B = 0)"}")
             val paceA = comparison.current.toDouble() / a.days
             val paceB = comparison.previous.toDouble() / b.days
@@ -64,7 +68,14 @@ import java.time.temporal.ChronoUnit
             else -> (when (mode) { "Dias" -> data.daily; "Semanas" -> data.weekly; "Meses" -> data.monthly; else -> data.yearly }).filter { it.value > 0 }.map { it.date.toString() to it.value.toInt() }
         }
         if (rows.isEmpty()) Text("Sem registros suficientes para este ranking.")
-        rows.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }).take(10).forEachIndexed { index, row -> Text("${index + 1}. ${row.first} · ${row.second}") }
+        rows.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }).take(10).forEachIndexed { index, row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${index + 1}.", color = PanelPalette.muted, style = MaterialTheme.typography.labelLarge)
+                Text(row.first, Modifier.weight(1f))
+                Text(row.second.toString(), style = MaterialTheme.typography.labelLarge)
+            }
+            HorizontalDivider(color = PanelPalette.border)
+        }
         if (mode == "Séries concluídas") Text("Exige catálogo conhecido completo e datas de primeira leitura para todos os números.", style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -101,7 +112,9 @@ import java.time.temporal.ChronoUnit
             val progress = goalProgress(goal, data.events, today, pace)
             AnalyticsCard("${goal.name} · ${goalPeriodLabel(goal.period)}${if (!goal.enabled) " (desativada)" else ""}") {
                 if (goal.enabled) {
-                    Text("${progress.completed} / ${goal.target} · ${progress.percent.display()}% · faltam ${progress.remaining}")
+                    Text("${progress.percent.display()}%", style = metricType,
+                        color = if (progress.remaining == 0) PanelPalette.success else PanelPalette.ink)
+                    Text("${progress.completed} / ${goal.target} · faltam ${progress.remaining}", color = PanelPalette.muted)
                     PanelProgress((progress.percent / 100).toFloat(), Modifier.fillMaxWidth())
                     Text(if (progress.daysLeft == Long.MAX_VALUE) "Sem prazo definido" else "${progress.daysLeft} dias restantes · ${progress.requiredDaily.display()} leituras/dia necessárias")
                     Text("Conclusão estimada: ${progress.projectedDate ?: "ritmo insuficiente para estimar"}")
@@ -110,7 +123,7 @@ import java.time.temporal.ChronoUnit
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     TextButton(onClick = { editing = goal }) { Text("Editar") }
                     TextButton(onClick = { vm.saveReadingGoal(goal.copy(enabled = !goal.enabled)) }) { Text(if (goal.enabled) "Desativar" else "Ativar") }
-                    TextButton(onClick = { vm.deleteReadingGoal(goal.id) }) { Text("Excluir") }
+                    TextButton(onClick = { vm.deleteReadingGoal(goal.id) }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
@@ -136,7 +149,9 @@ private fun goalPeriodLabel(value: String) = when (GoalPeriod.valueOf(value)) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AnalyticsCard("Reading Forecast · estimativas") {
             AnalyticsChoice("Referência", reference, listOf(7, 30, 90), { "$it dias" }) { reference = it }
-            Text("Ritmo observado: ${pace.display()} leituras/dia. A janela de referência é limitada pelo filtro global; períodos antigos sem interseção não fornecem ritmo atual.")
+            Text("${pace.display()} leituras/dia", style = MaterialTheme.typography.headlineSmall)
+            Text("Ritmo observado no filtro global. Períodos antigos sem interseção não fornecem ritmo atual.",
+                color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(simulation, { simulation = it }, label = { Text("Simular leituras/dia") }, modifier = Modifier.fillMaxWidth(), isError = simulation.isNotBlank() && simulated == null, singleLine = true)
             Text("Projeções são estimativas, incluem releituras no ritmo observado e não garantem a conclusão de conteúdos pendentes.", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
             if (effective <= 0) Text("Registre leituras recentes ou informe um ritmo para simular.")

@@ -6,12 +6,19 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.room.withTransaction
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -29,9 +36,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -50,34 +63,43 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-private val red = Color(0xFFE85454)
-private val dark = Color(0xFF141416)
-private val panel = Color(0xFF242428)
-
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent {
-        MaterialTheme(colorScheme = darkColorScheme(primary = PanelPalette.accent, background = PanelPalette.background,
-            surface = PanelPalette.surface, onBackground = Color.White, onSurface = Color.White)) {
-            var opening by remember { mutableStateOf(true) }
-            LaunchedEffect(Unit) { delay(900); opening = false }
-            if (opening) Image(painterResource(R.drawable.panelpath_cover), "PanelPath — Every Story Has a Path",
-                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else PanelPathApp()
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
+        setContent {
+            PanelTheme {
+                var opening by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) { delay(900); opening = false }
+                if (opening) Image(painterResource(R.drawable.panelpath_cover), "PanelPath — Every Story Has a Path",
+                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else PanelPathApp()
+            }
         }
-    } }
+    }
 }
 
 enum class MembershipMode { ALL, SELECTED, RANGE }
 
 class PanelViewModel(app: Application) : AndroidViewModel(app) {
     private val token = TokenStore(app)
-    private val profileRepo = ProfileRepository(app)
+    private val appDb = PanelDatabase.get(app)
+    private val preferences = AppPreferences(app, appDb)
+    val libraryPreferences = preferences.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BackupPreferences())
+    val backupFiles = BackupFiles(app, BackupRepository(appDb, BuildConfig.VERSION_NAME))
+    fun updateLibraryPreferences(transform: (BackupPreferences) -> BackupPreferences) = viewModelScope.launch { preferences.update(transform) }
+    suspend fun initializeBackupPreferences() = preferences.initialize()
+    val metadataProgress = MutableStateFlow<MetadataProgress?>(null)
     private val library = LibraryRepository(PanelDatabase.get(app).issues(), PanelDatabase.get(app))
     private val sagaRepo = SagaRepository(PanelDatabase.get(app))
     private val readingLog = ReadingLogRepository(PanelDatabase.get(app))
@@ -103,7 +125,10 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun deleteReadingGoal(id: String) = viewModelScope.launch { readingLog.deleteGoal(id) }
     private val metron = MetronRepository(token)
-    val profile = profileRepo.profile.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    private val metadataRepair = MetadataRepair(appDb, metron::seriesDetail, metron::issue)
+    val profile = preferences.values.map { value ->
+        value.profileId?.let { LocalProfile(it, value.profileName.orEmpty(), value.profileCreated ?: 0) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val issues = library.issues.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val savedSeries = sagaRepo.series.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val sagas = sagaRepo.sagas.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -129,14 +154,30 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     private var seriesId = 0
     private var issuePage = 0
 
+    init { if (hasToken.value) repairMetadata(false) }
+
+    fun repairMetadata(manual: Boolean = true) = viewModelScope.launch {
+        if (!hasToken.value) {
+            if (manual) metadataProgress.value = MetadataProgress(0, 0, 0, 0, false, "Configure the Metron token and try again.")
+            return@launch
+        }
+        try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            metadataRepair.run(manual) { metadataProgress.value = it }
+        } } catch (ex: kotlinx.coroutines.CancellationException) { throw ex }
+        catch (_: Exception) {
+            metadataProgress.value = (metadataProgress.value ?: MetadataProgress(0, 0, 0, 0, false))
+                .copy(running = false, warning = "Metadata repair could not finish. Try again later.")
+        }
+    }
+
     fun clearMessage() { message.value = null }
-    fun createProfile(name: String, onDone: () -> Unit) = viewModelScope.launch { if (name.isBlank()) { message.value = "Enter a profile name."; return@launch }; profileRepo.create(name); onDone() }
-    fun rename(name: String) = viewModelScope.launch { if (name.isNotBlank()) profileRepo.rename(name) }
+    fun createProfile(name: String, onDone: () -> Unit) = viewModelScope.launch { if (name.isBlank()) { message.value = "Enter a profile name."; return@launch }; preferences.create(name.trim()); onDone() }
+    fun rename(name: String) = viewModelScope.launch { if (name.isNotBlank()) preferences.update { it.copy(profileName = name.trim()) } }
     fun validateToken(candidate: String, onSuccess: () -> Unit = {}) = viewModelScope.launch {
         if (candidate.isBlank()) { message.value = "Paste a Metron token first."; return@launch }
         busy.value = true
         when (val result = metron.validate(candidate.trim())) {
-            is ApiResult.Success -> { token.save(candidate.trim()); hasToken.value = true; message.value = "Metron token validated and saved."; onSuccess() }
+            is ApiResult.Success -> { token.save(candidate.trim()); hasToken.value = true; message.value = "Metron token validated and saved."; repairMetadata(false); onSuccess() }
             is ApiResult.Failure -> message.value = result.message
         }
         busy.value = false
@@ -231,12 +272,14 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         busy.value = false
     }
     fun saveMetron(issue: IssueDto, onDone: () -> Unit) = viewModelScope.launch {
-        library.ensureRemote(issue, true)
+        val saved = library.ensureRemote(issue, true)
+        if (saved.title.validTitle() == null || saved.series.validTitle() == null) repairMetadata(false)
         message.value = "Issue saved to your library."
         onDone()
     }
     fun saveSeries(dto: SeriesDto, cover: String? = null) = viewModelScope.launch {
         sagaRepo.saveSeries(dto, cover ?: seriesIssues.value.firstOrNull()?.image)
+        if (dto.series.validTitle() == null || dto.volume == null) repairMetadata(false)
         message.value = "Series saved to your library."
     }
     fun removeSeries(series: SavedSeries, onDone: () -> Unit) = viewModelScope.launch { sagaRepo.removeSeries(series); onDone() }
@@ -318,19 +361,59 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                 Triple("dashboard", "Dashboard", Icons.Outlined.BarChart),
                 Triple("search", "Search", Icons.Outlined.Search)
             )
-            Row(Modifier.fillMaxWidth().background(PanelPalette.background).navigationBarsPadding().padding(top = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                destinations.forEach { (destination, label, icon) ->
-                    val selected = route == destination || (destination == "library" && route == "home") || (destination == "search" && route.startsWith("search"))
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable { nav.navigate(destination) { popUpTo("home"); launchSingleTop = true; restoreState = true } }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(icon, contentDescription = label, tint = if (selected) PanelPalette.accent else PanelPalette.muted, modifier = Modifier.size(24.dp))
-                        Text(label, color = if (selected) PanelPalette.accent else PanelPalette.muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            val selectedDestination = when {
+                route == "home" -> "library"
+                route.startsWith("search") -> "search"
+                else -> route
+            }
+            val compactLabels = LocalDensity.current.fontScale >= 1.6f
+            Column(Modifier.background(PanelPalette.surface)) {
+                HorizontalDivider(color = PanelPalette.border)
+                if (compactLabels) {
+                    destinations.find { it.first == selectedDestination }?.let { (_, label) ->
+                        Text(label, Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)
+                            .clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = PanelPalette.ink)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                )).selectableGroup().padding(vertical = 4.dp)) {
+                    destinations.forEach { (destination, label, icon) ->
+                        val selected = destination == selectedDestination
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 52.dp).clip(PanelShape.control)
+                                .selectable(selected = selected, role = Role.Tab) {
+                                    nav.navigate(destination) { popUpTo("home"); launchSingleTop = true; restoreState = true }
+                                }.semantics { if (compactLabels) contentDescription = label }
+                                .padding(horizontal = 3.dp, vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = if (compactLabels) Arrangement.Center else Arrangement.spacedBy(2.dp)
+                        ) {
+                            Box(
+                                Modifier.size(44.dp, 28.dp).clip(PanelShape.control)
+                                    .background(if (selected) PanelPalette.editorial else Color.Transparent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(icon, contentDescription = null, tint = if (selected) PanelPalette.accent else PanelPalette.muted, modifier = Modifier.size(21.dp))
+                            }
+                            if (!compactLabels) {
+                                Text(label, color = if (selected) PanelPalette.ink else PanelPalette.muted,
+                                    style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                            }
+                        }
                     }
                 }
             }
         }
     }) { padding ->
-        NavHost(navController = nav, startDestination = "home", modifier = Modifier.padding(padding)) {
-            composable("home") { if (profile == null) WelcomeScreen(vm) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
+        NavHost(
+            navController = nav,
+            startDestination = "home",
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
+            enterTransition = { fadeIn(tween(170)) },
+            exitTransition = { fadeOut(tween(120)) }
+        ) {
+            composable("home") { if (profile == null) WelcomeScreen(vm, { nav.navigate("backup") }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
             composable("library") { LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
             composable("queue") { ReadingQueueScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
             composable("history") { ReadingHistoryScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
@@ -360,7 +443,8 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
             }
             composable("ratings") { SeriesRatingsScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
             composable("dashboard") { DashboardScreen(vm, { nav.navigate("series/$it") }, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
-            composable("settings") { SettingsV2Screen(vm) { nav.popBackStack() } }
+            composable("backup") { BackupScreen(vm) { nav.popBackStack() } }
+            composable("settings") { SettingsV2Screen(vm, { nav.navigate("backup") }) { nav.popBackStack() } }
         }
     }
 }
@@ -372,7 +456,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         trailingIcon = { TextButton(onClick = { visible = !visible }) { Text(if (visible) "Hide" else "Show") } })
 }
 
-@Composable private fun WelcomeScreen(vm: PanelViewModel, onDone: () -> Unit) {
+@Composable private fun WelcomeScreen(vm: PanelViewModel, onBackup: () -> Unit, onDone: () -> Unit) {
     var name by remember { mutableStateOf("") }; var token by remember { mutableStateOf("") }
     val busy by vm.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -386,6 +470,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         TokenInput(token, { token = it })
         Button(onClick = { vm.validateToken(token) { vm.createProfile(name, onDone) } }, enabled = !busy && name.isNotBlank() && token.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Validating…" else "Validate token and continue") }
         TextButton(onClick = { vm.createProfile(name, onDone) }, enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth()) { Text("Continue offline") }
+        TextButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) { Text("Import Backup") }
         Spacer(Modifier.height(18.dp))
     }
 }
@@ -410,12 +495,18 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
 internal fun ReadingStatus.label() = when (this) { ReadingStatus.WANT_TO_READ -> "Want to Read"; ReadingStatus.READING -> "Reading"; ReadingStatus.COMPLETED -> "Completed" }
 
 @Composable internal fun IssueCard(title: String, series: String, number: String, image: String?, subtitle: String, onClick: () -> Unit) {
-    Card(onClick = onClick, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (image != null) AsyncImage(model = image, contentDescription = "Cover", modifier = Modifier.size(64.dp, 86.dp))
-            else Box(Modifier.size(64.dp, 86.dp).background(dark), contentAlignment = Alignment.Center) { Text("▤", color = red) }
-            Spacer(Modifier.width(12.dp))
-            Column { Text(title, style = MaterialTheme.typography.titleMedium); if (series.isNotBlank()) Text(series, color = Color.LightGray); if (number.isNotBlank()) Text("#$number"); Text(subtitle, color = red) }
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, PanelPalette.border),
+        colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CoverArt(image, title, Modifier.size(58.dp, 84.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title.issueLabel(), style = MaterialTheme.typography.titleMedium)
+                val context = listOfNotNull(series.validTitle(), number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
+                if (context.isNotEmpty()) Text(context, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                Text(subtitle, color = if (subtitle == ReadingStatus.COMPLETED.label()) PanelPalette.success else PanelPalette.accent,
+                    style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
 }
@@ -433,8 +524,32 @@ internal fun ReadingStatus.label() = when (this) { ReadingStatus.WANT_TO_READ ->
     }
 }
 
-@Composable internal fun StatusPicker(current: ReadingStatus, onPick: (ReadingStatus) -> Unit) {
-    Column { Text("Reading status"); ReadingStatus.entries.forEach { status -> Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(current == status, onClick = { onPick(status) }); Text(status.label()) } } }
+@Composable internal fun StatusPicker(current: ReadingStatus, showLabel: Boolean = true, onPick: (ReadingStatus) -> Unit) {
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (showLabel) Text("Reading status", style = MaterialTheme.typography.labelLarge, color = PanelPalette.muted)
+        ReadingStatus.entries.forEach { status ->
+            val selected = current == status
+            val complete = status == ReadingStatus.COMPLETED
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(PanelShape.control)
+                    .background(when {
+                        selected && complete -> PanelPalette.success.copy(alpha = .13f)
+                        selected -> PanelPalette.editorial
+                        else -> PanelPalette.raised
+                    })
+                    .selectable(selected = selected, role = Role.RadioButton) { onPick(status) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                RadioButton(selected, onClick = null, colors = RadioButtonDefaults.colors(
+                    selectedColor = if (complete) PanelPalette.success else PanelPalette.accent
+                ))
+                Text(status.label(), style = MaterialTheme.typography.labelLarge,
+                    color = if (selected && complete) PanelPalette.success else PanelPalette.ink)
+            }
+        }
+    }
 }
 
 @Composable private fun SavedDetails(vm: PanelViewModel, id: String, onDone: () -> Unit) {
@@ -515,7 +630,7 @@ internal fun ReadingStatus.label() = when (this) { ReadingStatus.WANT_TO_READ ->
         Button(onClick = { vm.validateToken(token) { token = "" } }, enabled = token.isNotBlank() && !busy) { Text(if (hasToken) "Validate and replace" else "Validate and save") }
         if (hasToken) { OutlinedButton(onClick = vm::testToken, enabled = !busy) { Text("Test connection") }; TextButton(onClick = vm::removeToken) { Text("Remove token") } }
         HorizontalDivider()
-        Text("PanelPath 0.5.0")
+        Text("PanelPath ${BuildConfig.VERSION_NAME}")
         Text("Comic metadata provided by the Metron Comic Book Database.")
         TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://metron.cloud/docs/"))) }) { Text("Metron API documentation") }
     }

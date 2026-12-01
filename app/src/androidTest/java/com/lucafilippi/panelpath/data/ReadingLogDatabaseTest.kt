@@ -16,7 +16,7 @@ import java.time.*
 class ReadingLogDatabaseTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun open(name: String) = Room.databaseBuilder(context, PanelDatabase::class.java, name)
-        .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4).build()
+        .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5).build()
 
     @Test fun migrationPreservesUnknownDatesRatingsMembershipAndIdentifiers() = runBlocking {
         val name = "analytics-migration.db"

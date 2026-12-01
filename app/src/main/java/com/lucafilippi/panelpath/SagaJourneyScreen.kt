@@ -1,12 +1,10 @@
 package com.lucafilippi.panelpath
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -15,7 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,11 +41,11 @@ import com.lucafilippi.panelpath.data.*
     var chooseCover by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(sagaId) { vm.openSaga(sagaId) }
-    if (saga == null) { Text("Loading Saga…"); return }
+    if (saga == null) { PanelLoading("Loading Saga…"); return }
     val next = progress.nextIssueId?.let(issueById::get)
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete Saga?") },
         text = { Text("This removes the Saga and its reading list. Library issues, statuses and ratings stay intact.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteSaga(saga, onDeleted) }) { Text("Delete") } },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteSaga(saga, onDeleted) }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
     if (chooseCover) AlertDialog(onDismissRequest = { chooseCover = false }, title = { Text("Choose Saga cover") },
         text = { Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
@@ -61,17 +60,19 @@ import com.lucafilippi.panelpath.data.*
         } }, confirmButton = { TextButton(onClick = { chooseCover = false }) { Text("Done") } })
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 16.dp, bottom = 22.dp)) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.padding(14.dp)) {
+            EditorialPanel {
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
                     Row(verticalAlignment = Alignment.Top) {
                         CoverArt(saga.cover, saga.name, Modifier.size(96.dp, 132.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(saga.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(saga.name, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             if (saga.description.isNotBlank()) Text(saga.description, color = PanelPalette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(6.dp))
                             Text("${entries.count { it.type == SagaEntryType.SERIES }} series · ${progress.total} issues", color = PanelPalette.muted)
-                            Text("${progress.completed} read · ${progress.percent}%", color = PanelPalette.accent)
+                            Text("${progress.completed} read · ${progress.percent}%",
+                                color = if (progress.percent == 100) PanelPalette.success else PanelPalette.accent,
+                                style = MaterialTheme.typography.labelLarge)
                         }
                         Box {
                             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Saga actions") }
@@ -84,14 +85,14 @@ import com.lucafilippi.panelpath.data.*
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    val animated by animateFloatAsState(progress.percent / 100f, label = "Saga progress")
-                    PanelProgress(animated, Modifier.fillMaxWidth())
+                    PanelProgress(progress.percent / 100f, Modifier.fillMaxWidth(),
+                        tint = if (progress.percent == 100) PanelPalette.success else PanelPalette.brand)
                 }
             }
         }
         item {
             Card(onClick = { next?.let { onIssue(it.id) } ?: if (progress.total == 0) onAdd() else Unit },
-                colors = CardDefaults.cardColors(containerColor = PanelPalette.raised), shape = RoundedCornerShape(16.dp)) {
+                colors = CardDefaults.cardColors(containerColor = PanelPalette.raised), shape = PanelShape.card) {
                 Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                     val parent = next?.metronSeriesId?.let { id -> series.find { it.metronId == id } }
                     CoverArt(parent?.image ?: next?.image, next?.title ?: saga.name, Modifier.size(55.dp, 70.dp))
@@ -116,16 +117,16 @@ import com.lucafilippi.panelpath.data.*
             val completed = if (single != null) listOf(single).count { it.status == ReadingStatus.COMPLETED } else members.count { issueById[it.issueId]?.status == ReadingStatus.COMPLETED }
             val total = if (single != null) 1 else members.size
             var actions by remember(entry.id) { mutableStateOf(false) }
-            Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = RoundedCornerShape(16.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
                 Column {
                     Row(Modifier.fillMaxWidth().clickable { expanded[entry.id] = expanded[entry.id] != true }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         CoverArt(parent?.image ?: single?.image, parent?.title ?: single?.title ?: "Issue", Modifier.size(54.dp, 70.dp))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(parent?.title ?: single?.title ?: "Unavailable entry", fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(parent?.title?.seriesLabel() ?: single?.title?.issueLabel() ?: "Unavailable entry", fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text("${parent?.year ?: single?.year ?: ""} · $completed / $total issues read", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                             PanelProgress(if (total == 0) 0f else completed.toFloat() / total, Modifier.fillMaxWidth().padding(top = 6.dp))
                         }
-                        if (total > 0 && completed == total) Text("✓", color = Color(0xFF8EC9A1))
+                        if (total > 0 && completed == total) Text("✓", color = PanelPalette.success)
                         Icon(if (expanded[entry.id] == true) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, "Expand issues")
                         Box {
                             IconButton(onClick = { actions = true }) { Icon(Icons.Outlined.MoreVert, "Entry actions") }
@@ -142,11 +143,17 @@ import com.lucafilippi.panelpath.data.*
                         Column(Modifier.padding(horizontal = 12.dp)) {
                             val rows = if (single != null) listOf(single) else members.mapNotNull { issueById[it.issueId] }
                             rows.forEach { issue ->
-                                HorizontalDivider(color = PanelPalette.border)
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                val read = issue.status == ReadingStatus.COMPLETED
+                                Row(Modifier.fillMaxWidth().drawBehind {
+                                    val center = 7.dp.toPx()
+                                    drawLine(PanelPalette.track, Offset(center, 0f), Offset(center, size.height), 1.dp.toPx())
+                                    drawCircle(if (read) PanelPalette.success else PanelPalette.muted, 3.dp.toPx(),
+                                        Offset(center, size.height / 2))
+                                }.padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("#${issue.number.ifBlank { "?" }} ${issue.title}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${issue.status.label()}${issue.rating?.let { " · $it / 5 ★" } ?: ""}", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                                        Text("${issue.status.label()}${issue.rating?.let { " · $it / 5 ★" } ?: ""}",
+                                            color = if (read) PanelPalette.success else PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                                     }
                                     TextButton(onClick = { vm.setStatus(issue, if (issue.status == ReadingStatus.COMPLETED) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED) }) { Text(if (issue.status == ReadingStatus.COMPLETED) "Unread" else "Read") }
                                     TextButton(onClick = { onIssue(issue.id) }) { Text("Open") }

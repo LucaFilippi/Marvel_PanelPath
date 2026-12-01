@@ -1,0 +1,28 @@
+# Changelog
+
+## 0.6.0 — The Visual Update
+
+- Redesigned Reading Analytics and the collection dashboard with editorial KPI cards, clearer charts, and a visual collection progress meter.
+- Introduced a shared visual system for typography, colors, surfaces, covers, and reading progress.
+- Refined the library, comic and series details, saga journeys, search, settings, and navigation.
+
+## 0.5.1 — Data Portability & Metadata Fixes
+
+### New Features
+
+- Complete JSON backup, merge, and restoration with a safety copy before replacement.
+- Reading data and reading statistics exports in UTF-8 CSV.
+- Data & Backup settings with Android file pickers and sharing.
+- Repair Library Metadata with progress and a summary.
+
+### Bug Fixes
+
+- Fixed series showing internal IDs by mapping the official detail response title.
+- Recovered missing comic metadata and stored volume and publication date when available.
+- Skipped repeat repair requests for unchanged records during the session.
+
+### Improvements
+
+- Restored data and preferences in a single database transaction.
+- Kept backup and restore available offline. Metron credentials are excluded from backups.
+- Added non-destructive Room migration 4 to 5 for metadata and preferences.

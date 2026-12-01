@@ -37,7 +37,7 @@ class PanelDatabaseTest {
         old.execSQL("INSERT INTO issues VALUES ('kept','MANUAL',NULL,'Kept','','',NULL,NULL,NULL,NULL,'COMPLETED',1,2,3,1,4,4,NULL)")
         old.execSQL("INSERT INTO saved_series VALUES ('series',5,'Series',NULL,NULL,NULL,NULL,1,1,1)")
         old.version = 2; old.close()
-        database = Room.databaseBuilder(context, PanelDatabase::class.java, name).addMigrations(PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4).build()
+        database = Room.databaseBuilder(context, PanelDatabase::class.java, name).addMigrations(PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5).build()
         val issue = runBlocking { database!!.issues().byId("kept")!! }
         assertTrue(issue.queued.not()); assertEquals(-1, issue.queuePosition)
         assertEquals(ReadingStatus.COMPLETED, issue.status); assertEquals(4, issue.rating)
@@ -55,7 +55,7 @@ class PanelDatabaseTest {
         old.version = 1
         old.close()
         database = Room.databaseBuilder(context, PanelDatabase::class.java, name)
-            .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4).build()
+            .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5).build()
         val issue = database!!.issues().byId("old")
         assertNotNull(issue)
         assertEquals(ReadingStatus.COMPLETED, issue!!.status)
