@@ -111,6 +111,7 @@ private val panelTypography = Typography(
 }
 
 @Composable fun PanelHeader(title: String, subtitle: String, onSettings: () -> Unit) {
+    val strings = LocalContext.current.resources
     Row(
         Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -127,7 +128,7 @@ private val panelTypography = Typography(
             modifier = Modifier.size(48.dp),
             shape = PanelShape.control
         ) {
-            Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+            Icon(Icons.Outlined.Settings, contentDescription = strings.getString(R.string.ui_settings))
         }
     }
 }
@@ -138,6 +139,7 @@ private val panelTypography = Typography(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop
 ) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val request = remember(context, url) {
         ImageRequest.Builder(context).data(url).crossfade(180).build()
@@ -156,7 +158,7 @@ private val panelTypography = Typography(
         if (!url.isNullOrBlank()) {
             AsyncImage(
                 model = request,
-                contentDescription = "$title cover",
+                contentDescription = strings.getString(R.string.ui_cover_324e9, title),
                 contentScale = contentScale,
                 modifier = Modifier.matchParentSize(),
                 onSuccess = { loaded = true },
@@ -167,7 +169,8 @@ private val panelTypography = Typography(
 }
 
 @Composable fun PanelProgress(value: Float, modifier: Modifier = Modifier, tint: Color = PanelPalette.brand) {
-    val progress by animateFloatAsState(value.coerceIn(0f, 1f), tween(360), label = "Reading progress")
+    val strings = LocalContext.current.resources
+    val progress by animateFloatAsState(value.coerceIn(0f, 1f), tween(360), label = strings.getString(R.string.ui_reading_progress))
     LinearProgressIndicator(
         progress = { progress },
         modifier = modifier.height(6.dp),

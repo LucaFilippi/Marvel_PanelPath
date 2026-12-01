@@ -1,5 +1,8 @@
 package com.lucafilippi.panelpath.data
 
+import android.content.res.Resources
+import com.lucafilippi.panelpath.R
+
 import com.google.gson.annotations.SerializedName
 import com.lucafilippi.panelpath.security.TokenStore
 import okhttp3.Interceptor
@@ -35,7 +38,7 @@ sealed interface ApiResult<out T> {
     data class Failure(val message: String, val retryLater: Boolean = false) : ApiResult<Nothing>
 }
 
-class MetronRepository(private val tokenStore: TokenStore) {
+class MetronRepository(private val tokenStore: TokenStore, private val strings: () -> Resources) {
     private val client = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).followRedirects(false)
         .addInterceptor(Interceptor { chain ->
             val request = chain.request()
@@ -48,14 +51,14 @@ class MetronRepository(private val tokenStore: TokenStore) {
         .addConverterFactory(GsonConverterFactory.create()).build().create(MetronApi::class.java)
 
     private suspend fun <T> call(block: suspend () -> T): ApiResult<T> = try {
-        if (tokenStore.read().isNullOrBlank()) ApiResult.Failure("Add your Metron token in Settings to search online.", true)
+        if (tokenStore.read().isNullOrBlank()) ApiResult.Failure(strings().getString(R.string.ui_add_your_metron_token_in_settings_to_search_online), true)
         else ApiResult.Success(block())
     } catch (e: HttpException) {
-        ApiResult.Failure(when (e.code()) { 401, 403 -> "Token rejected by Metron. Check or replace it in Settings."; 429 -> "Metron rate limit reached. Try again later."; in 500..599 -> "Metron is temporarily unavailable."; else -> "Metron request failed (HTTP ${e.code()})." }, e.code() in listOf(401, 403, 429) || e.code() >= 500)
-    } catch (_: SocketTimeoutException) { ApiResult.Failure("Connection timed out. Try again.", true) }
-      catch (_: IOException) { ApiResult.Failure("No connection to Metron. Check your internet access.", true) }
+        ApiResult.Failure(when (e.code()) { 401, 403 -> strings().getString(R.string.ui_token_rejected_by_metron_check_or_replace_it_in_settings); 429 -> strings().getString(R.string.ui_metron_rate_limit_reached_try_again_later); in 500..599 -> strings().getString(R.string.ui_metron_is_temporarily_unavailable); else -> strings().getString(R.string.ui_metron_request_failed_http, e.code()) }, e.code() in listOf(401, 403, 429) || e.code() >= 500)
+    } catch (_: SocketTimeoutException) { ApiResult.Failure(strings().getString(R.string.ui_connection_timed_out_try_again), true) }
+      catch (_: IOException) { ApiResult.Failure(strings().getString(R.string.ui_no_connection_to_metron_check_your_internet_access), true) }
       catch (e: CancellationException) { throw e }
-      catch (_: Exception) { ApiResult.Failure("Could not read the Metron response.") }
+      catch (_: Exception) { ApiResult.Failure(strings().getString(R.string.ui_could_not_read_the_metron_response)) }
 
     suspend fun validate(candidate: String): ApiResult<Unit> {
         val safeClient = client.newBuilder().addInterceptor(Interceptor { chain ->
@@ -65,9 +68,10 @@ class MetronRepository(private val tokenStore: TokenStore) {
         val validationApi = Retrofit.Builder().baseUrl("https://metron.cloud/api/").client(safeClient)
             .addConverterFactory(GsonConverterFactory.create()).build().create(MetronApi::class.java)
         return try { validationApi.publishers(); ApiResult.Success(Unit) }
-        catch (e: HttpException) { ApiResult.Failure(if (e.code() == 401 || e.code() == 403) "Metron rejected this token." else if (e.code() == 429) "Metron rate limit reached. Try again later." else "Metron returned HTTP ${e.code()}.") }
-        catch (_: IOException) { ApiResult.Failure("Could not connect to Metron. Check your connection.") }
-        catch (_: Exception) { ApiResult.Failure("Could not validate this token.") }
+        catch (e: HttpException) { ApiResult.Failure(if (e.code() == 401 || e.code() == 403) strings().getString(R.string.ui_metron_rejected_this_token) else if (e.code() == 429) strings().getString(R.string.ui_metron_rate_limit_reached_try_again_later) else strings().getString(R.string.ui_metron_returned_http, e.code())) }
+        catch (e: CancellationException) { throw e }
+        catch (_: IOException) { ApiResult.Failure(strings().getString(R.string.ui_could_not_connect_to_metron_check_your_connection)) }
+        catch (_: Exception) { ApiResult.Failure(strings().getString(R.string.ui_could_not_validate_this_token)) }
     }
     suspend fun series(q: String, page: Int) = call { api.series(q, page = page) }
     suspend fun searchIssues(q: String, page: Int) = call { api.searchIssues(q, page = page) }

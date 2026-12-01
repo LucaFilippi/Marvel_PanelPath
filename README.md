@@ -1,6 +1,27 @@
 # PanelPath
 
-**Your Comic Reading Companion** — a native Android app for tracking a personal comic reading library. Version **0.6.0 — The Visual Update** redesigns the reading and collection dashboards and brings a shared visual identity to the app. It does not display comic pages.
+**Your comics. Your journey.** PanelPath is a free, open-source Android app for organizing and tracking Marvel comic book readings. **Beta 1.0.0** is the first public test version, with English (United States), Portuguese (Brazil), and a guided tutorial. [Download the beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.0-beta).
+
+## Install on Android
+
+1. Download the signed APK from the [Beta 1.0.0 release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.0-beta) on a device running Android 8.0 or newer.
+2. Open the APK and follow Android's installation prompts. If you have the official 0.6.0 build, install the beta over it to keep your data.
+3. Open PanelPath, confirm your language, and follow or skip the tutorial. Use **Settings → Language** and **Settings → Help & Tutorial** to change these choices later.
+
+Back up your reading data periodically during the beta. Please use [GitHub Issues](https://github.com/LucaFilippi/Marvel_PanelPath/issues) for bugs and suggestions. PanelPath is an independent project with no official affiliation with or endorsement from Marvel or Disney.
+
+## Português (Brasil)
+
+O PanelPath é um aplicativo Android gratuito e de código aberto para organizar e acompanhar leituras de quadrinhos da Marvel. A **Beta 1.0.0** traz português brasileiro, inglês e um tutorial que passa pelas principais telas do aplicativo.
+
+- Busque quadrinhos e séries no Metron com seu token pessoal. A biblioteca manual funciona off-line.
+- Organize a coleção, marque e avalie edições, monte sagas e defina ordens de leitura.
+- Acompanhe seu histórico, estatísticas e metas diárias, semanais e mensais.
+- Exporte, importe, mescle ou restaure seus dados em **Configurações → Dados e backup**.
+
+Para instalar, baixe o APK assinado na [release oficial](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v1.0.0-beta), abra o arquivo no Android 8.0 ou mais recente e siga as instruções do sistema. Se você usa a versão oficial 0.6.0, instale a beta por cima para manter seus dados. Ao abrir o aplicativo, confirme o idioma e siga ou pule o tutorial. Use **Configurações → Idioma** e **Configurações → Ajuda e tutorial** para alterar essas escolhas.
+
+Faça backups periódicos durante a beta e envie sugestões ou relatos pela [aba Issues](https://github.com/LucaFilippi/Marvel_PanelPath/issues). O PanelPath é um projeto independente, sem associação, patrocínio ou afiliação oficial com a Marvel ou a Disney.
 
 ## Features
 
@@ -14,13 +35,13 @@
 - Rate issues from 0 to 5 stars, distinguish 0 from Not Rated, and browse expandable series reviews with filters and sorting.
 - See reading totals, publication year averages, rating distribution, favorite decades, top series, and dated reading activity on the Dashboard.
 - Configure, validate, replace, test, or remove a personal Metron API token.
-- Use the supplied PanelPath artwork for the launch cover and first-run screen, with a matching book-and-path launcher icon. The Library, Sagas, Search, and Settings screens follow the dark charcoal and coral reference palette.
+- Choose your language during onboarding or in Settings. Restart the guided tour at any time without changing your collection.
 
 ## Stack and architecture
 
 Kotlin, Jetpack Compose, Material 3, Navigation Compose, Room, DataStore, Android Keystore, Retrofit, OkHttp, Coroutines, StateFlow, and Coil. `PanelViewModel` coordinates UI state; `LibraryRepository` owns canonical issue records; `SagaRepository` owns saved series and ordered membership; `ProfileRepository` owns local profile preferences; `MetronRepository` handles documented read-only API calls; `TokenStore` encrypts the token using an Android Keystore AES-GCM key.
 
-Room's `issues` table is the single authority for reading status, nullable rating, and activity dates. `inLibrary` distinguishes explicit Library entries from issues kept for a Saga, rating, or completed history. `saved_series` stores one record per Metron series, with its own Library flag. `sagas`, `saga_entries`, and `saga_tracked_issues` store ordered membership relationally. Saga progress deduplicates issue IDs across entries. Version 0.5.0 uses Room schema 4: `reading_events` records first readings and rereads against canonical issue IDs, and `reading_goals` persists goals. Safe migrations 1 → 2 → 3 → 4 preserve older libraries, ratings and saga membership. Reading metrics are derived locally; DataStore profile data and Keystore credentials remain untouched.
+Room's `issues` table is the single authority for reading status, nullable rating, and activity dates. `inLibrary` distinguishes explicit Library entries from issues kept for a Saga, rating, or completed history. `saved_series` stores one record per Metron series, with its own Library flag. `sagas`, `saga_entries`, and `saga_tracked_issues` store ordered membership. Saga progress deduplicates issue IDs across entries. `reading_events` records first readings and rereads against canonical issue IDs, and `reading_goals` persists goals. Room migrations through schema 5 preserve older library data and preferences. Android string resources provide the English and Brazilian Portuguese interfaces. The confirmed language and tutorial completion are device-local preferences separate from Room and backup data.
 
 ## Open in Android Studio
 

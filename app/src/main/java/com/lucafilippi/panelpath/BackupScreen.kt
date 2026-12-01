@@ -22,11 +22,9 @@ import com.lucafilippi.panelpath.data.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable internal fun BackupScreen(vm: PanelViewModel, onBack: () -> Unit) {
+    val strings = LocalContext.current.resources
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val files = vm.backupFiles
@@ -48,8 +46,8 @@ import java.time.format.DateTimeFormatter
                 operation()
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (ex: Exception) {
-                message = if (ex is IllegalArgumentException && !ex.message.isNullOrBlank()) "$fallback ${ex.message}" else fallback
+            } catch (_: Exception) {
+                message = fallback
             } finally {
                 hasSafety = files.hasSafetyCopy()
                 busy = false
@@ -58,80 +56,78 @@ import java.time.format.DateTimeFormatter
     }
     fun save(kind: BackupExport, uri: android.net.Uri?) {
         if (uri == null) return
-        perform("Export failed. Check storage and try again.") {
+        perform(strings.getString(R.string.ui_export_failed_check_storage_and_try_again)) {
             share = files.export(kind, uri) to kind.mime
             lastSuccess = files.lastSuccess()
-            message = "Export saved."
+            message = strings.getString(R.string.ui_export_saved)
         }
     }
     val full = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupExport.FULL.mime)) { save(BackupExport.FULL, it) }
     val readings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupExport.READINGS.mime)) { save(BackupExport.READINGS, it) }
     val statistics = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupExport.STATISTICS.mime)) { save(BackupExport.STATISTICS, it) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) perform("Could not read a compatible PanelPath backup.") { pending = files.read(uri) }
+        if (uri != null) perform(strings.getString(R.string.ui_could_not_read_a_compatible_panelpath_backup)) { pending = files.read(uri) }
     }
-    fun import(data: PanelBackup, replace: Boolean) = perform("Import failed. The previous data was preserved.") {
+    fun import(data: PanelBackup, replace: Boolean) = perform(strings.getString(R.string.ui_import_failed_the_previous_data_was_preserved)) {
         files.import(data, replace)
         pending = null
         confirmRestore = false
-        message = if (replace) "Backup restored. A safety copy is available below." else "Backup merged."
+        message = if (replace) strings.getString(R.string.ui_backup_restored_a_safety_copy_is_available_below) else strings.getString(R.string.ui_backup_merged)
         vm.repairMetadata(false)
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
-            Text("Data & Backup", style = MaterialTheme.typography.headlineLarge)
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, strings.getString(R.string.ui_back)) }
+            Text(strings.getString(R.string.ui_data_backup), style = MaterialTheme.typography.headlineLarge)
         }
-        AnalyticsCard("Export") {
-            Text("Backups contain your personal reading data and preferences. Metron credentials are excluded.")
+        AnalyticsCard(strings.getString(R.string.ui_export)) {
+            Text(strings.getString(R.string.ui_backups_contain_your_personal_reading_data_and_preferences_m))
             FilledTonalButton(enabled = !busy, onClick = { full.launch(BackupExport.FULL.filename) }) {
                 Icon(Icons.Outlined.FileDownload, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Export Full Backup (JSON)")
+                Text(strings.getString(R.string.ui_export_full_backup_json))
             }
-            OutlinedButton(enabled = !busy, onClick = { readings.launch(BackupExport.READINGS.filename) }) { Text("Export Reading Data (CSV)") }
-            OutlinedButton(enabled = !busy, onClick = { statistics.launch(BackupExport.STATISTICS.filename) }) { Text("Export Reading Statistics (CSV)") }
-            val date = lastSuccess?.let {
-                Instant.parse(it).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-            }
-            Text("Last Successful Backup: ${date ?: "Never"}", color = PanelPalette.muted)
+            OutlinedButton(enabled = !busy, onClick = { readings.launch(BackupExport.READINGS.filename) }) { Text(strings.getString(R.string.ui_export_reading_data_csv)) }
+            OutlinedButton(enabled = !busy, onClick = { statistics.launch(BackupExport.STATISTICS.filename) }) { Text(strings.getString(R.string.ui_export_reading_statistics_csv)) }
+            val date = lastSuccess?.let { backupDate(it, strings) }
+            Text(strings.getString(R.string.ui_last_successful_backup, date ?: strings.getString(R.string.ui_never)), color = PanelPalette.muted)
             share?.let { (file, mime) ->
                 TextButton(enabled = !busy, onClick = {
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
                     val intent = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     intent.clipData = ClipData.newRawUri(file.name, uri)
-                    context.startActivity(Intent.createChooser(intent, "Share PanelPath export"))
-                }) { Text("Share ${file.name}") }
+                    context.startActivity(Intent.createChooser(intent, strings.getString(R.string.ui_share_panelpath_export)))
+                }) { Text(strings.getString(R.string.ui_share, file.name)) }
             }
         }
-        AnalyticsCard("Import") {
+        AnalyticsCard(strings.getString(R.string.ui_import)) {
             Button(enabled = !busy, onClick = { open.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
                 colors = panelActionColors()) {
                 Icon(Icons.Outlined.FileUpload, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Import Backup")
+                Text(strings.getString(R.string.ui_import_backup))
             }
             if (hasSafety) TextButton(enabled = !busy, onClick = {
-                perform("Could not open the safety copy.") { pending = files.readSafetyCopy() }
-            }) { Text("Open Pre-Restore Safety Copy") }
+                perform(strings.getString(R.string.ui_could_not_open_the_safety_copy)) { pending = files.readSafetyCopy() }
+            }) { Text(strings.getString(R.string.ui_open_pre_restore_safety_copy)) }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         message?.let { Text(it, color = PanelPalette.muted) }
     }
     pending?.let { data ->
-        if (confirmRestore) AlertDialog(onDismissRequest = { if (!busy) confirmRestore = false }, title = { Text("Replace local data?") },
-            text = { Text("PanelPath will save a local safety copy before replacing the library, history, sagas and preferences.\n\n${data.summary()}") },
-            confirmButton = { TextButton(enabled = !busy, onClick = { import(data, true) }) { Text("Restore Backup", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { confirmRestore = false }) { Text("Back") } })
-        else AlertDialog(onDismissRequest = { if (!busy) pending = null }, title = { Text("PanelPath backup") },
-            text = { Text("${data.summary()}\nExported ${data.exportedAt}\n\nMerge keeps existing records when their IDs match. Restore replaces local reading data.") },
-            confirmButton = { TextButton(enabled = !busy, onClick = { import(data, false) }) { Text("Merge Data") } },
+        if (confirmRestore) AlertDialog(onDismissRequest = { if (!busy) confirmRestore = false }, title = { Text(strings.getString(R.string.ui_replace_local_data)) },
+            text = { Text(strings.getString(R.string.ui_panelpath_will_save_a_local_safety_copy_before_replacing_the, data.displaySummary(strings))) },
+            confirmButton = { TextButton(enabled = !busy, onClick = { import(data, true) }) { Text(strings.getString(R.string.ui_restore_backup), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(enabled = !busy, onClick = { confirmRestore = false }) { Text(strings.getString(R.string.ui_back)) } })
+        else AlertDialog(onDismissRequest = { if (!busy) pending = null }, title = { Text(strings.getString(R.string.ui_panelpath_backup)) },
+            text = { Text(strings.getString(R.string.ui_nexported_n_nmerge_keeps_existing_records_when_their_ids_mat, data.displaySummary(strings), backupDate(data.exportedAt, strings) ?: data.exportedAt)) },
+            confirmButton = { TextButton(enabled = !busy, onClick = { import(data, false) }) { Text(strings.getString(R.string.ui_merge_data)) } },
             dismissButton = { Row {
-                TextButton(enabled = !busy, onClick = { pending = null }) { Text("Cancel") }
-                TextButton(enabled = !busy, onClick = { confirmRestore = true }) { Text("Restore Backup") }
+                TextButton(enabled = !busy, onClick = { pending = null }) { Text(strings.getString(R.string.ui_cancel)) }
+                TextButton(enabled = !busy, onClick = { confirmRestore = true }) { Text(strings.getString(R.string.ui_restore_backup)) }
             } })
     }
-    if (busy && pending != null) AlertDialog(onDismissRequest = {}, title = { Text("Importing backup") },
+    if (busy && pending != null) AlertDialog(onDismissRequest = {}, title = { Text(strings.getString(R.string.ui_importing_backup)) },
         text = { LinearProgressIndicator(Modifier.fillMaxWidth()) }, confirmButton = {})
 }

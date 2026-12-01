@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lucafilippi.panelpath.data.*
@@ -14,6 +15,7 @@ import java.time.*
 import java.time.temporal.ChronoUnit
 
 @Composable internal fun ReadingPeriodComparison(events: List<ReadingEvent>, window: ReadingWindow, today: LocalDate) {
+    val strings = LocalContext.current.resources
     var aStart by rememberSaveable { mutableStateOf(window.start.toString()) }
     var aEnd by rememberSaveable { mutableStateOf(window.end.toString()) }
     var bStart by rememberSaveable { mutableStateOf(window.previous().start.toString()) }
@@ -21,53 +23,57 @@ import java.time.temporal.ChronoUnit
     var custom by rememberSaveable { mutableStateOf(false) }
     val a = if (custom) runCatching { ReadingWindow(LocalDate.parse(aStart), LocalDate.parse(aEnd)).also { require(it.end <= today) } }.getOrNull() else window
     val b = if (custom) runCatching { ReadingWindow(LocalDate.parse(bStart), LocalDate.parse(bEnd)).also { require(it.end <= today) } }.getOrNull() else window.previous()
-    AnalyticsCard("Comparar períodos") {
-        Text("Mesmo filtro de série, saga, editora e tipo. O período de comparação pode ficar fora do intervalo principal.", style = MaterialTheme.typography.bodySmall)
+    AnalyticsCard(strings.getString(R.string.ui_compare_periods)) {
+        Text(strings.getString(R.string.ui_both_periods_use_the_same_series_saga_publisher_and_type_fil), style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(!custom, { custom = false }, label = { Text("Anterior equivalente") })
-            FilterChip(custom, { custom = true }, label = { Text("Dois intervalos") })
+            FilterChip(!custom, { custom = false }, label = { Text(strings.getString(R.string.ui_previous_equivalent_period)) })
+            FilterChip(custom, { custom = true }, label = { Text(strings.getString(R.string.ui_two_custom_ranges)) })
         }
         if (custom) {
-            OutlinedTextField(aStart, { aStart = it }, label = { Text("A: início AAAA-MM-DD") }, singleLine = true)
-            OutlinedTextField(aEnd, { aEnd = it }, label = { Text("A: fim AAAA-MM-DD") }, singleLine = true)
-            OutlinedTextField(bStart, { bStart = it }, label = { Text("B: início AAAA-MM-DD") }, singleLine = true)
-            OutlinedTextField(bEnd, { bEnd = it }, label = { Text("B: fim AAAA-MM-DD") }, singleLine = true)
+            OutlinedTextField(aStart, { aStart = it }, label = { Text(strings.getString(R.string.ui_a_start_yyyy_mm_dd)) }, singleLine = true)
+            OutlinedTextField(aEnd, { aEnd = it }, label = { Text(strings.getString(R.string.ui_a_end_yyyy_mm_dd)) }, singleLine = true)
+            OutlinedTextField(bStart, { bStart = it }, label = { Text(strings.getString(R.string.ui_b_start_yyyy_mm_dd)) }, singleLine = true)
+            OutlinedTextField(bEnd, { bEnd = it }, label = { Text(strings.getString(R.string.ui_b_end_yyyy_mm_dd)) }, singleLine = true)
         }
-        if (a == null || b == null) Text("Revise os intervalos: datas válidas, em ordem, sem incluir o futuro.", color = MaterialTheme.colorScheme.error)
+        if (a == null || b == null) Text(strings.getString(R.string.ui_check_the_ranges_use_valid_dates_in_order_up_to_today), color = MaterialTheme.colorScheme.error)
         else {
             val comparison = compareReadings(events, a, b)
             AnalyticsMetrics(listOf(
-                "A · ${a.start} — ${a.end}" to "${comparison.current}",
-                "B · ${b.start} — ${b.end}" to "${comparison.previous}"
+                "A · ${a.start.displayDate(strings)} — ${a.end.displayDate(strings)}" to "${comparison.current}",
+                "B · ${b.start.displayDate(strings)} — ${b.end.displayDate(strings)}" to "${comparison.previous}"
             ))
-            Text("Diferença: ${comparison.difference} · ${comparison.percent?.let { "${it.display()}%" } ?: "sem base percentual (B = 0)"}")
+            Text(strings.getString(R.string.ui_difference_2b44d, comparison.difference, comparison.percent?.let { "${it.display(strings)}%" } ?: strings.getString(R.string.ui_no_percentage_baseline_b_0)))
             val paceA = comparison.current.toDouble() / a.days
             val paceB = comparison.previous.toDouble() / b.days
-            Text("Ritmo: ${paceA.display()}/dia versus ${paceB.display()}/dia · ${if (paceB == 0.0) "sem base percentual" else "${((paceA - paceB) * 100 / paceB).display()}%"}")
+            Text(strings.getString(R.string.ui_pace_day_vs_day, paceA.display(strings), paceB.display(strings), if (paceB == 0.0) strings.getString(R.string.ui_no_percentage_baseline) else "${((paceA - paceB) * 100 / paceB).display(strings)}%"))
         }
     }
 }
 
 @Composable internal fun ReadingRankings(data: ReadingMetrics, issues: Map<String, SavedIssue>, series: List<SavedSeries>, all: List<ReadingEvent>) {
-    AnalyticsCard("Ranking pessoal") {
-        var mode by rememberSaveable { mutableStateOf("Séries") }
-        AnalyticsChoice("Ranking", mode, listOf("Séries", "Dias", "Semanas", "Meses", "Anos", "Séries concluídas"), { it }) { mode = it }
+    val strings = LocalContext.current.resources
+    AnalyticsCard(strings.getString(R.string.ui_personal_rankings)) {
+        var mode by rememberSaveable { mutableIntStateOf(0) }
+        val modes = listOf(R.string.ui_series, R.string.ui_days_aa798, R.string.ui_weeks,
+            R.string.ui_months, R.string.ui_years, R.string.ui_completed_series)
+        AnalyticsChoice(strings.getString(R.string.ui_rankings), mode, modes.indices.toList(),
+            { strings.getString(modes[it]) }) { mode = it }
         val rows: List<Pair<String, Int>> = when (mode) {
-            "Séries" -> data.events.groupBy { event -> issues[event.issueId]?.let(::seriesIdentity) ?: event.issueId }.values.map { group ->
+            0 -> data.events.groupBy { event -> issues[event.issueId]?.let(::seriesIdentity) ?: event.issueId }.values.map { group ->
                 val issue = issues[group.first().issueId]
-                "${issue?.series?.ifBlank { issue.title } ?: "Série"}${series.find { it.metronId == issue?.metronSeriesId }?.year?.let { " ($it)" }.orEmpty()}" to group.size
+                "${issue?.series?.ifBlank { issue.title } ?: strings.getString(R.string.ui_series_74f19)}${series.find { it.metronId == issue?.metronSeriesId }?.year?.let { " ($it)" }.orEmpty()}" to group.size
             }
-            "Séries concluídas" -> {
+            5 -> {
                 val firstDates = all.filter { !it.reread }.groupBy { it.issueId }.mapValues { (_, events) -> events.mapNotNull { it.date() }.minOrNull() }
                 series.mapNotNull { parent ->
                     val known = issues.values.filter { it.metronSeriesId == parent.metronId }
                     if (parent.issueCount == null || parent.issueCount <= 0 || known.size != parent.issueCount || known.any { firstDates[it.id] == null }) null
-                    else known.mapNotNull { firstDates[it.id] }.maxOrNull()?.takeIf { it in data.window }?.let { date -> "${parent.title} · $date" to 1 }
+                    else known.mapNotNull { firstDates[it.id] }.maxOrNull()?.takeIf { it in data.window }?.let { date -> "${parent.title} · ${date.displayDate(strings)}" to 1 }
                 }
             }
-            else -> (when (mode) { "Dias" -> data.daily; "Semanas" -> data.weekly; "Meses" -> data.monthly; else -> data.yearly }).filter { it.value > 0 }.map { it.date.toString() to it.value.toInt() }
+            else -> (when (mode) { 1 -> data.daily; 2 -> data.weekly; 3 -> data.monthly; else -> data.yearly }).filter { it.value > 0 }.map { it.date.displayDate(strings) to it.value.toInt() }
         }
-        if (rows.isEmpty()) Text("Sem registros suficientes para este ranking.")
+        if (rows.isEmpty()) Text(strings.getString(R.string.ui_too_few_entries_for_this_ranking))
         rows.sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }).take(10).forEachIndexed { index, row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("${index + 1}.", color = PanelPalette.muted, style = MaterialTheme.typography.labelLarge)
@@ -76,11 +82,12 @@ import java.time.temporal.ChronoUnit
             }
             HorizontalDivider(color = PanelPalette.border)
         }
-        if (mode == "Séries concluídas") Text("Exige catálogo conhecido completo e datas de primeira leitura para todos os números.", style = MaterialTheme.typography.bodySmall)
+        if (mode == 5) Text(strings.getString(R.string.ui_requires_a_complete_known_catalog_and_first_read_dates_for_a), style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable internal fun ReadingGoalsPanel(vm: PanelViewModel, goals: List<ReadingGoal>, data: ReadingMetrics, today: LocalDate) {
+    val strings = LocalContext.current.resources
     var editing by remember { mutableStateOf<ReadingGoal?>(null) }
     var creating by remember { mutableStateOf(false) }
     val pace = readingPace(data.events, data.window, 30, today)
@@ -92,50 +99,49 @@ import java.time.temporal.ChronoUnit
         var deadline by remember(initial) { mutableStateOf(initial?.deadline ?: "") }
         val parsed = deadline.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val valid = name.isNotBlank() && (target.toIntOrNull() ?: 0) > 0 && (period != GoalPeriod.LIFETIME.name || deadline.isBlank() || (parsed != null && parsed >= today))
-        AlertDialog(onDismissRequest = { creating = false; editing = null }, title = { Text(if (initial == null) "Nova meta" else "Editar meta") }, text = {
+        AlertDialog(onDismissRequest = { creating = false; editing = null }, title = { Text(if (initial == null) strings.getString(R.string.ui_new_goal) else strings.getString(R.string.ui_edit_goal)) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nome") })
-                AnalyticsChoice("Tipo", period, GoalPeriod.values().map { it.name }, { goalPeriodLabel(it) }) { period = it }
-                OutlinedTextField(target, { target = it }, label = { Text("Quantidade de leituras") }, singleLine = true)
-                if (period == GoalPeriod.LIFETIME.name) OutlinedTextField(deadline, { deadline = it }, label = { Text("Prazo opcional AAAA-MM-DD") })
-                Text("Metas diária/semanal/mensal/anual se renovam a cada período. O histórico usa todas as leituras do filtro. Projeção baseada no ritmo observado de 30 dias.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(name, { name = it }, label = { Text(strings.getString(R.string.ui_name)) })
+                AnalyticsChoice(strings.getString(R.string.ui_type), period, GoalPeriod.values().map { it.name }, { goalPeriodLabel(it, strings) }) { period = it }
+                OutlinedTextField(target, { target = it }, label = { Text(strings.getString(R.string.ui_reading_target)) }, singleLine = true)
+                if (period == GoalPeriod.LIFETIME.name) OutlinedTextField(deadline, { deadline = it }, label = { Text(strings.getString(R.string.ui_optional_deadline_yyyy_mm_dd)) })
+                Text(strings.getString(R.string.ui_daily_weekly_monthly_and_yearly_goals_reset_each_period_life), style = MaterialTheme.typography.bodySmall)
             }
         }, confirmButton = { TextButton(enabled = valid, onClick = {
             val goal = (initial ?: ReadingGoal(name = name.trim(), period = period, target = target.toInt())).copy(name = name.trim(), period = period, target = target.toInt(), deadline = if (period == GoalPeriod.LIFETIME.name) deadline.takeIf { it.isNotBlank() } else null)
             vm.saveReadingGoal(goal) { creating = false; editing = null }
-        }) { Text("Salvar") } }, dismissButton = { TextButton(onClick = { creating = false; editing = null }) { Text("Cancelar") } })
+        }) { Text(strings.getString(R.string.ui_save)) } }, dismissButton = { TextButton(onClick = { creating = false; editing = null }) { Text(strings.getString(R.string.ui_cancel)) } })
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = { creating = true }) { Text("+ Nova meta") }
-        if (goals.isEmpty()) Text("Defina uma meta para acompanhar sua evolução.")
+        Button(onClick = { creating = true }) { Text(strings.getString(R.string.ui_new_goal_4e0eb)) }
+        if (goals.isEmpty()) Text(strings.getString(R.string.ui_set_a_goal_to_track_your_progress))
         goals.forEach { goal ->
             val progress = goalProgress(goal, data.events, today, pace)
-            AnalyticsCard("${goal.name} · ${goalPeriodLabel(goal.period)}${if (!goal.enabled) " (desativada)" else ""}") {
+            AnalyticsCard("${goal.name} · ${goalPeriodLabel(goal.period, strings)}${if (!goal.enabled) strings.getString(R.string.ui_disabled) else ""}") {
                 if (goal.enabled) {
-                    Text("${progress.percent.display()}%", style = metricType,
+                    Text("${progress.percent.display(strings)}%", style = metricType,
                         color = if (progress.remaining == 0) PanelPalette.success else PanelPalette.ink)
-                    Text("${progress.completed} / ${goal.target} · faltam ${progress.remaining}", color = PanelPalette.muted)
+                    Text(strings.getString(R.string.ui_remaining_b3bfd, progress.completed, goal.target, progress.remaining), color = PanelPalette.muted)
                     PanelProgress((progress.percent / 100).toFloat(), Modifier.fillMaxWidth())
-                    Text(if (progress.daysLeft == Long.MAX_VALUE) "Sem prazo definido" else "${progress.daysLeft} dias restantes · ${progress.requiredDaily.display()} leituras/dia necessárias")
-                    Text("Conclusão estimada: ${progress.projectedDate ?: "ritmo insuficiente para estimar"}")
-                    if (progress.projectedDate != null && progress.projectedDate > progress.window.end) Text("No ritmo atual, a previsão ultrapassa o prazo.", color = PanelPalette.accent)
+                    Text(if (progress.daysLeft == Long.MAX_VALUE) strings.getString(R.string.ui_no_deadline) else strings.getString(R.string.ui_days_left_readings_day_needed, progress.daysLeft, progress.requiredDaily.display(strings)))
+                    Text(strings.getString(R.string.ui_estimated_completion_d9818, progress.projectedDate?.displayDate(strings) ?: strings.getString(R.string.ui_not_enough_reading_activity_to_estimate)))
+                    if (progress.projectedDate != null && progress.projectedDate > progress.window.end) Text(strings.getString(R.string.ui_at_your_current_pace_completion_would_fall_after_the_deadlin), color = PanelPalette.accent)
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    TextButton(onClick = { editing = goal }) { Text("Editar") }
-                    TextButton(onClick = { vm.saveReadingGoal(goal.copy(enabled = !goal.enabled)) }) { Text(if (goal.enabled) "Desativar" else "Ativar") }
-                    TextButton(onClick = { vm.deleteReadingGoal(goal.id) }) { Text("Excluir", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { editing = goal }) { Text(strings.getString(R.string.ui_edit)) }
+                    TextButton(onClick = { vm.saveReadingGoal(goal.copy(enabled = !goal.enabled)) }) { Text(if (goal.enabled) strings.getString(R.string.ui_disable) else strings.getString(R.string.ui_enable)) }
+                    TextButton(onClick = { vm.deleteReadingGoal(goal.id) }) { Text(strings.getString(R.string.ui_delete), color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
-        Text("O progresso das metas respeita todos os filtros globais selecionados.", style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted)
+        Text(strings.getString(R.string.ui_goal_progress_follows_all_selected_global_filters), style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted)
     }
 }
-private fun goalPeriodLabel(value: String) = when (GoalPeriod.valueOf(value)) {
-    GoalPeriod.DAILY -> "Diária"; GoalPeriod.WEEKLY -> "Semanal"; GoalPeriod.MONTHLY -> "Mensal"; GoalPeriod.YEARLY -> "Anual"; GoalPeriod.LIFETIME -> "Histórica"
-}
+
 
 @Composable internal fun ReadingForecast(data: ReadingMetrics, today: LocalDate, issues: List<SavedIssue>, series: List<SavedSeries>, sagas: List<Saga>,
     entries: List<SagaEntry>, tracked: List<SagaTrackedIssue>, seriesKey: String?, sagaIds: Set<String>?, publisher: String?) {
+    val strings = LocalContext.current.resources
     var reference by rememberSaveable { mutableIntStateOf(30) }
     var simulation by rememberSaveable { mutableStateOf("") }
     var selectedSeries by rememberSaveable { mutableStateOf<String?>(null) }
@@ -147,35 +153,35 @@ private fun goalPeriodLabel(value: String) = when (GoalPeriod.valueOf(value)) {
     val targets = readingTargets(issues, series, seriesKey, sagaIds, publisher)
     val eligibleSagas = sagas.filter { saga -> sagaOrderedIssueIds(entries.filter { it.sagaId == saga.id }, tracked).any { id -> eligible.any { it.id == id } } }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AnalyticsCard("Reading Forecast · estimativas") {
-            AnalyticsChoice("Referência", reference, listOf(7, 30, 90), { "$it dias" }) { reference = it }
-            Text("${pace.display()} leituras/dia", style = MaterialTheme.typography.headlineSmall)
-            Text("Ritmo observado no filtro global. Períodos antigos sem interseção não fornecem ritmo atual.",
+        AnalyticsCard(strings.getString(R.string.ui_reading_forecast)) {
+            AnalyticsChoice(strings.getString(R.string.ui_reference_period), reference, listOf(7, 30, 90), { strings.getString(R.string.ui_days_9dd6a, it) }) { reference = it }
+            Text(strings.getString(R.string.ui_readings_day, pace.display(strings)), style = MaterialTheme.typography.headlineSmall)
+            Text(strings.getString(R.string.ui_pace_uses_the_global_filter_older_periods_that_do_not_overla),
                 color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(simulation, { simulation = it }, label = { Text("Simular leituras/dia") }, modifier = Modifier.fillMaxWidth(), isError = simulation.isNotBlank() && simulated == null, singleLine = true)
-            Text("Projeções são estimativas, incluem releituras no ritmo observado e não garantem a conclusão de conteúdos pendentes.", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-            if (effective <= 0) Text("Registre leituras recentes ou informe um ritmo para simular.")
+            OutlinedTextField(simulation, { simulation = it }, label = { Text(strings.getString(R.string.ui_simulate_readings_per_day)) }, modifier = Modifier.fillMaxWidth(), isError = simulation.isNotBlank() && simulated == null, singleLine = true)
+            Text(strings.getString(R.string.ui_forecasts_are_estimates_the_observed_pace_includes_rereads_a), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+            if (effective <= 0) Text(strings.getString(R.string.ui_log_recent_readings_or_enter_a_pace_to_run_a_simulation))
             val monthCount = data.events.count { it.date()?.let { date -> date.year == today.year && date.month == today.month } == true }
             val yearCount = data.events.count { it.date()?.year == today.year }
-            Text("Até o fim do mês: ${(monthCount + effective * (today.lengthOfMonth() - today.dayOfMonth)).display()} leituras no mês")
-            Text("Até o fim do ano: ${(yearCount + effective * (today.lengthOfYear() - today.dayOfYear)).display()} leituras no ano")
-            listOf(30, 90, 365).forEach { days -> Text("Próximos $days dias: ${(effective * days).display()} leituras") }
+            Text(strings.getString(R.string.ui_by_month_end_readings_this_month, (monthCount + effective * (today.lengthOfMonth() - today.dayOfMonth)).display(strings)))
+            Text(strings.getString(R.string.ui_by_year_end_readings_this_year, (yearCount + effective * (today.lengthOfYear() - today.dayOfYear)).display(strings)))
+            listOf(30, 90, 365).forEach { days -> Text(strings.getString(R.string.ui_next_days_readings, days, (effective * days).display(strings))) }
         }
-        AnalyticsCard("Estimativa para concluir") {
-            AnalyticsChoice("Série", selectedSeries, listOf(null) + targets.map { it.key }, { key -> targets.find { it.key == key }?.name ?: "Selecionar" }) { selectedSeries = it }
+        AnalyticsCard(strings.getString(R.string.ui_estimated_completion)) {
+            AnalyticsChoice(strings.getString(R.string.ui_series_74f19), selectedSeries, listOf(null) + targets.map { it.key }, { key -> targets.find { it.key == key }?.name ?: strings.getString(R.string.ui_select) }) { selectedSeries = it }
             targets.find { it.key == selectedSeries }?.let { target ->
-                Text("${target.name}: ${target.remaining} pendentes${if (!target.totalKnown) " conhecidos no filtro (catálogo parcial)" else ""} · ${forecastDate(target.remaining, effective, today) ?: "sem estimativa"}")
+                Text(strings.getString(R.string.ui_remaining, target.name, target.remaining, if (!target.totalKnown) strings.getString(R.string.ui_known_in_this_filter_partial_catalog) else "", forecastDate(target.remaining, effective, today)?.displayDate(strings) ?: strings.getString(R.string.ui_no_estimate)))
             }
-            AnalyticsChoice("Saga", selectedSaga, listOf(null) + eligibleSagas.map { it.id }, { id -> eligibleSagas.find { it.id == id }?.name ?: "Selecionar" }) { selectedSaga = it }
+            AnalyticsChoice(strings.getString(R.string.ui_saga), selectedSaga, listOf(null) + eligibleSagas.map { it.id }, { id -> eligibleSagas.find { it.id == id }?.name ?: strings.getString(R.string.ui_select) }) { selectedSaga = it }
             selectedSaga?.takeIf { id -> eligibleSagas.any { it.id == id } }?.let { id ->
                 val ordered = sagaOrderedIssueIds(entries.filter { it.sagaId == id }, tracked).toSet()
                 val pending = eligible.count { it.id in ordered && it.status != ReadingStatus.COMPLETED }
-                Text("Saga: $pending pendentes no filtro · ${forecastDate(pending, effective, today) ?: "sem estimativa"}")
+                Text(strings.getString(R.string.ui_saga_remaining_in_this_filter, pending, forecastDate(pending, effective, today)?.displayDate(strings) ?: strings.getString(R.string.ui_no_estimate)))
             }
             val pending = libraryPendingReadings(issues, series, seriesKey, sagaIds, publisher)
-            Text("Biblioteca: $pending pendentes · ${forecastDate(pending, effective, today) ?: "sem estimativa"}")
-            Text("Séries sem total de catálogo incluem apenas as edições conhecidas.", style = MaterialTheme.typography.bodySmall)
-            Text("Datas pressupõem dedicar o ritmo inteiro ao destino escolhido, sem novas adições. O mesmo quadrinho é contado uma única vez.", style = MaterialTheme.typography.bodySmall)
+            Text(strings.getString(R.string.ui_library_remaining, pending, forecastDate(pending, effective, today)?.displayDate(strings) ?: strings.getString(R.string.ui_no_estimate)))
+            Text(strings.getString(R.string.ui_series_with_unknown_catalog_totals_include_only_known_issues), style = MaterialTheme.typography.bodySmall)
+            Text(strings.getString(R.string.ui_dates_assume_you_dedicate_all_your_reading_time_to_the_selec), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

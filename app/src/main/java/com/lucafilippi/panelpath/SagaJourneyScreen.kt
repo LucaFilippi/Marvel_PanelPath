@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -25,6 +26,7 @@ import com.lucafilippi.panelpath.data.*
     vm: PanelViewModel, sagaId: String, onAdd: () -> Unit, onEdit: () -> Unit,
     onIssue: (String) -> Unit, onSeries: (Int) -> Unit, onDeleted: () -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     val allEntries by vm.sagaEntries.collectAsStateWithLifecycle()
     val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
@@ -41,23 +43,23 @@ import com.lucafilippi.panelpath.data.*
     var chooseCover by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(sagaId) { vm.openSaga(sagaId) }
-    if (saga == null) { PanelLoading("Loading Saga…"); return }
+    if (saga == null) { PanelLoading(strings.getString(R.string.ui_loading_saga)); return }
     val next = progress.nextIssueId?.let(issueById::get)
-    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete Saga?") },
-        text = { Text("This removes the Saga and its reading list. Library issues, statuses and ratings stay intact.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteSaga(saga, onDeleted) }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
-    if (chooseCover) AlertDialog(onDismissRequest = { chooseCover = false }, title = { Text("Choose Saga cover") },
+    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text(strings.getString(R.string.ui_delete_saga)) },
+        text = { Text(strings.getString(R.string.ui_this_removes_the_saga_and_its_reading_list_library_issues_st)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteSaga(saga, onDeleted) }) { Text(strings.getString(R.string.ui_delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(strings.getString(R.string.ui_cancel)) } })
+    if (chooseCover) AlertDialog(onDismissRequest = { chooseCover = false }, title = { Text(strings.getString(R.string.ui_choose_saga_cover)) },
         text = { Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
             entries.forEach { entry ->
                 val parent = entry.seriesId?.let(seriesById::get)
                 val issue = entry.issueId?.let(issueById::get)
                 val cover = parent?.image ?: issue?.image
                 if (cover != null) TextButton(onClick = { vm.setSagaCover(saga, cover); chooseCover = false }) {
-                    Text(parent?.title ?: issue?.title ?: "Issue", maxLines = 1)
+                    Text(parent?.title ?: issue?.title ?: strings.getString(R.string.ui_issue), maxLines = 1)
                 }
             }
-        } }, confirmButton = { TextButton(onClick = { chooseCover = false }) { Text("Done") } })
+        } }, confirmButton = { TextButton(onClick = { chooseCover = false }) { Text(strings.getString(R.string.ui_done)) } })
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 16.dp, bottom = 22.dp)) {
         item {
             EditorialPanel {
@@ -69,18 +71,18 @@ import com.lucafilippi.panelpath.data.*
                             Text(saga.name, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             if (saga.description.isNotBlank()) Text(saga.description, color = PanelPalette.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(6.dp))
-                            Text("${entries.count { it.type == SagaEntryType.SERIES }} series · ${progress.total} issues", color = PanelPalette.muted)
-                            Text("${progress.completed} read · ${progress.percent}%",
+                            Text(strings.getString(R.string.ui_series_issues_29547, entries.count { it.type == SagaEntryType.SERIES }, progress.total), color = PanelPalette.muted)
+                            Text(strings.getString(R.string.ui_read_437df, progress.completed, progress.percent),
                                 color = if (progress.percent == 100) PanelPalette.success else PanelPalette.accent,
                                 style = MaterialTheme.typography.labelLarge)
                         }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Saga actions") }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, strings.getString(R.string.ui_saga_actions)) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Edit Saga") }, onClick = { menu = false; onEdit() })
-                                DropdownMenuItem(text = { Text("Change Cover") }, onClick = { menu = false; chooseCover = true })
-                                DropdownMenuItem(text = { Text("Add Content") }, onClick = { menu = false; onAdd() })
-                                DropdownMenuItem(text = { Text("Delete Saga") }, onClick = { menu = false; confirmDelete = true })
+                                DropdownMenuItem(text = { Text(strings.getString(R.string.ui_edit_saga)) }, onClick = { menu = false; onEdit() })
+                                DropdownMenuItem(text = { Text(strings.getString(R.string.ui_change_cover)) }, onClick = { menu = false; chooseCover = true })
+                                DropdownMenuItem(text = { Text(strings.getString(R.string.ui_add_content)) }, onClick = { menu = false; onAdd() })
+                                DropdownMenuItem(text = { Text(strings.getString(R.string.ui_delete_saga_e73d1)) }, onClick = { menu = false; confirmDelete = true })
                             }
                         }
                     }
@@ -97,19 +99,19 @@ import com.lucafilippi.panelpath.data.*
                     val parent = next?.metronSeriesId?.let { id -> series.find { it.metronId == id } }
                     CoverArt(parent?.image ?: next?.image, next?.title ?: saga.name, Modifier.size(55.dp, 70.dp))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(when { progress.total == 0 -> "Start your Saga"; next == null -> "Saga Completed"; progress.completed == 0 -> "Start Reading"; else -> "Continue Reading" }, color = PanelPalette.accent, fontWeight = FontWeight.Bold)
-                        Text(next?.let { it.series.ifBlank { it.title } } ?: if (progress.total == 0) "Add a series or issue" else "Every selected issue is complete", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(when { progress.total == 0 -> strings.getString(R.string.ui_start_your_saga); next == null -> strings.getString(R.string.ui_saga_completed); progress.completed == 0 -> strings.getString(R.string.ui_start_reading); else -> strings.getString(R.string.ui_continue_reading) }, color = PanelPalette.accent, fontWeight = FontWeight.Bold)
+                        Text(next?.let { it.series.ifBlank { it.title } } ?: if (progress.total == 0) strings.getString(R.string.ui_add_a_series_or_issue) else strings.getString(R.string.ui_every_selected_issue_is_complete), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         next?.let { issue ->
                             val matching = entries.firstOrNull { entry -> trackedByEntry[entry.id]?.any { it.issueId == issue.id } == true }
                             val members = matching?.let { trackedByEntry[it.id] }.orEmpty()
-                            Text("Issue #${issue.number.ifBlank { "?" }} · ${members.count { issueById[it.issueId]?.status == ReadingStatus.COMPLETED }} / ${members.size} in series", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                            Text(strings.getString(R.string.ui_issue_in_series, issue.number.ifBlank { "?" }, members.count { issueById[it.issueId]?.status == ReadingStatus.COMPLETED }, members.size), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    if (next != null) Text("Open ›", color = PanelPalette.accent)
+                    if (next != null) Text(strings.getString(R.string.ui_open_c6d75), color = PanelPalette.accent)
                 }
             }
         }
-        item { Text("Reading List", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+        item { Text(strings.getString(R.string.ui_reading_list), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
         items(entries, key = { it.id }) { entry ->
             val parent = entry.seriesId?.let(seriesById::get)
             val single = entry.issueId?.let(issueById::get)
@@ -120,22 +122,22 @@ import com.lucafilippi.panelpath.data.*
             Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
                 Column {
                     Row(Modifier.fillMaxWidth().clickable { expanded[entry.id] = expanded[entry.id] != true }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CoverArt(parent?.image ?: single?.image, parent?.title ?: single?.title ?: "Issue", Modifier.size(54.dp, 70.dp))
+                        CoverArt(parent?.image ?: single?.image, parent?.title ?: single?.title ?: strings.getString(R.string.ui_issue), Modifier.size(54.dp, 70.dp))
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(parent?.title?.seriesLabel() ?: single?.title?.issueLabel() ?: "Unavailable entry", fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text("${parent?.year ?: single?.year ?: ""} · $completed / $total issues read", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                            Text(parent?.title?.displaySeriesTitle(strings) ?: single?.title?.displayIssueTitle(strings) ?: strings.getString(R.string.ui_unavailable_entry), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(strings.getString(R.string.ui_issues_read_baf59, parent?.year ?: single?.year ?: "", completed, total), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                             PanelProgress(if (total == 0) 0f else completed.toFloat() / total, Modifier.fillMaxWidth().padding(top = 6.dp))
                         }
                         if (total > 0 && completed == total) Text("✓", color = PanelPalette.success)
-                        Icon(if (expanded[entry.id] == true) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, "Expand issues")
+                        Icon(if (expanded[entry.id] == true) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, strings.getString(R.string.ui_expand_issues))
                         Box {
-                            IconButton(onClick = { actions = true }) { Icon(Icons.Outlined.MoreVert, "Entry actions") }
+                            IconButton(onClick = { actions = true }) { Icon(Icons.Outlined.MoreVert, strings.getString(R.string.ui_entry_actions)) }
                             DropdownMenu(actions, onDismissRequest = { actions = false }) {
-                                DropdownMenuItem(text = { Text("Move Up") }, enabled = entry.position > 0, onClick = { actions = false; vm.moveSagaEntry(entry, -1) })
-                                DropdownMenuItem(text = { Text("Move Down") }, enabled = entry.position < entries.lastIndex, onClick = { actions = false; vm.moveSagaEntry(entry, 1) })
-                                if (parent != null) DropdownMenuItem(text = { Text("Edit Selected Issues") }, onClick = { actions = false; onSeries(parent.metronId) })
-                                if ((parent?.image ?: single?.image) != null) DropdownMenuItem(text = { Text("Use as Saga Cover") }, onClick = { actions = false; vm.setSagaCover(saga, parent?.image ?: single?.image) })
-                                DropdownMenuItem(text = { Text("Remove from Saga") }, onClick = { actions = false; vm.removeSagaEntry(entry) })
+                                DropdownMenuItem(text = { Text(strings.getString(R.string.ui_move_up)) }, enabled = entry.position > 0, onClick = { actions = false; vm.moveSagaEntry(entry, -1) })
+                                DropdownMenuItem(text = { Text(strings.getString(R.string.ui_move_down)) }, enabled = entry.position < entries.lastIndex, onClick = { actions = false; vm.moveSagaEntry(entry, 1) })
+                                if (parent != null) DropdownMenuItem(text = { Text(strings.getString(R.string.ui_edit_selected_issues)) }, onClick = { actions = false; onSeries(parent.metronId) })
+                                if ((parent?.image ?: single?.image) != null) DropdownMenuItem(text = { Text(strings.getString(R.string.ui_use_as_saga_cover)) }, onClick = { actions = false; vm.setSagaCover(saga, parent?.image ?: single?.image) })
+                                DropdownMenuItem(text = { Text(strings.getString(R.string.ui_remove_from_saga)) }, onClick = { actions = false; vm.removeSagaEntry(entry) })
                             }
                         }
                     }
@@ -155,11 +157,11 @@ import com.lucafilippi.panelpath.data.*
                                         Text("${issue.status.label()}${issue.rating?.let { " · $it / 5 ★" } ?: ""}",
                                             color = if (read) PanelPalette.success else PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                                     }
-                                    TextButton(onClick = { vm.setStatus(issue, if (issue.status == ReadingStatus.COMPLETED) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED) }) { Text(if (issue.status == ReadingStatus.COMPLETED) "Unread" else "Read") }
-                                    TextButton(onClick = { onIssue(issue.id) }) { Text("Open") }
+                                    TextButton(onClick = { vm.setStatus(issue, if (issue.status == ReadingStatus.COMPLETED) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED) }) { Text(if (issue.status == ReadingStatus.COMPLETED) strings.getString(R.string.ui_unread) else strings.getString(R.string.ui_read_852b4)) }
+                                    TextButton(onClick = { onIssue(issue.id) }) { Text(strings.getString(R.string.ui_open)) }
                                 }
                             }
-                            if (rows.isEmpty()) Text("No issues selected.", color = PanelPalette.muted)
+                            if (rows.isEmpty()) Text(strings.getString(R.string.ui_no_issues_selected), color = PanelPalette.muted)
                         }
                     }
                 }

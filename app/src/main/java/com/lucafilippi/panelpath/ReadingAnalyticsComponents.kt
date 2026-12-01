@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +30,6 @@ import com.lucafilippi.panelpath.data.*
 import java.time.*
 import java.util.UUID
 
-internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.1f", this)
 
 @Composable internal fun AnalyticsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
@@ -107,33 +107,34 @@ internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.
 
 /** Shared, lazy, accessible chart. Tap each bar/line point for real underlying events. */
 @Composable internal fun ReadingChart(title: String, points: List<ReadingPoint>, line: Boolean = false, onSelect: (ReadingPoint) -> Unit) {
+    val strings = LocalContext.current.resources
     AnalyticsCard(title) {
         val max = points.maxOfOrNull { it.value }?.coerceAtLeast(1.0) ?: 1.0
-        Text("Escala: 0–${max.display()} · toque para detalhes", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-        if (points.isEmpty()) Text("Sem dados neste período.")
+        Text(strings.getString(R.string.ui_scale_0_tap_for_details, max.display(strings)), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+        if (points.isEmpty()) Text(strings.getString(R.string.ui_no_data_for_this_period))
         val state = rememberLazyListState()
         val scope = rememberCoroutineScope()
         val minPointWidth = 90.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         LaunchedEffect(title, points.lastOrNull()?.date) { if (points.isNotEmpty()) state.scrollToItem((points.lastIndex - 2).coerceAtLeast(0)) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(enabled = points.isNotEmpty(), onClick = { scope.launch { state.scrollToItem(0) } }) { Text("Início") }
-            TextButton(enabled = points.isNotEmpty(), onClick = { scope.launch { state.scrollToItem((points.lastIndex - 2).coerceAtLeast(0)) } }) { Text("Mais recentes") }
+            TextButton(enabled = points.isNotEmpty(), onClick = { scope.launch { state.scrollToItem(0) } }) { Text(strings.getString(R.string.ui_start)) }
+            TextButton(enabled = points.isNotEmpty(), onClick = { scope.launch { state.scrollToItem((points.lastIndex - 2).coerceAtLeast(0)) } }) { Text(strings.getString(R.string.ui_most_recent_23ea5)) }
         }
         if (points.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth().clip(PanelShape.control).background(PanelPalette.background)) {
             val pointWidth = maxOf(minPointWidth, maxWidth / points.size)
             LazyRow(state = state, modifier = Modifier.fillMaxWidth()) {
                 itemsIndexed(points, key = { _, point -> point.date.toString() }) { index, point ->
                     Column(Modifier.width(pointWidth).clickable { onSelect(point) }
-                        .semantics { contentDescription = "${point.date}: ${point.value.display()} leituras. Ver detalhes" },
+                        .semantics { contentDescription = strings.getString(R.string.ui_readings_view_details, point.date.displayDate(strings), point.value.display(strings)) },
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(point.value.display(), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 7.dp))
+                        Text(point.value.display(strings), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 7.dp))
                         ChartMark(
                             fraction = (point.value / max).toFloat(),
                             previous = if (line) points.getOrNull(index - 1)?.let { (it.value / max).toFloat() } else null,
                             next = if (line) points.getOrNull(index + 1)?.let { (it.value / max).toFloat() } else null,
                             line = line
                         )
-                        Text(point.date.toString(), style = MaterialTheme.typography.labelSmall, color = PanelPalette.muted,
+                        Text(point.date.displayDate(strings), style = MaterialTheme.typography.labelSmall, color = PanelPalette.muted,
                             modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp))
                     }
                 }
@@ -177,6 +178,7 @@ internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.
 
 @Composable internal fun ReadingEventEditor(vm: PanelViewModel, issues: List<SavedIssue>, events: List<ReadingEvent>,
     editing: ReadingEvent? = null, fixedIssue: SavedIssue? = null, onDismiss: () -> Unit) {
+    val strings = LocalContext.current.resources
     var query by remember { mutableStateOf("") }
     val selected = remember { mutableStateMapOf<String, Boolean>().apply { fixedIssue?.let { put(it.id, true) } } }
     var dateText by remember { mutableStateOf(editing?.readDate ?: LocalDate.now().toString()) }
@@ -187,12 +189,12 @@ internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.
     val time = if (timeText.isBlank()) null else runCatching { LocalTime.parse(timeText) }.getOrNull()
     val valid = date != null && !date.isAfter(LocalDate.now()) && (timeText.isBlank() || time != null) &&
         (date != LocalDate.now() || time == null || !time.isAfter(LocalTime.now()))
-    AlertDialog(onDismissRequest = { if (!submitting) onDismiss() }, title = { Text(if (editing == null) "Registrar leitura" else "Editar leitura") },
+    AlertDialog(onDismissRequest = { if (!submitting) onDismiss() }, title = { Text(if (editing == null) strings.getString(R.string.ui_log_reading) else strings.getString(R.string.ui_edit_reading)) },
         text = { Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (editing != null) Text(issues.find { it.id == editing.issueId }?.title ?: "Quadrinho")
+            if (editing != null) Text(issues.find { it.id == editing.issueId }?.title ?: strings.getString(R.string.ui_comic))
             else if (fixedIssue != null) Text(fixedIssue.title)
             else {
-                OutlinedTextField(query, { query = it }, label = { Text("Buscar quadrinhos locais") }, singleLine = true)
+                OutlinedTextField(query, { query = it }, label = { Text(strings.getString(R.string.ui_search_local_comics)) }, singleLine = true)
                 val matches = remember(query, issues) { issues.filter { (it.title + " " + it.series + " " + it.number).searchKey().contains(query.searchKey()) } }
                 LazyColumn(Modifier.height(180.dp)) {
                     items(matches, key = { it.id }) { issue ->
@@ -202,38 +204,39 @@ internal fun Double.display() = String.format(java.util.Locale.getDefault(), "%.
                         }
                     }
                 }
-                Text("${selected.count { it.value }} selecionados")
+                Text(strings.getString(R.string.ui_selected, selected.count { it.value }))
             }
-            OutlinedTextField(dateText, { dateText = it; if (editing == null) timeText = "" }, label = { Text("Data (AAAA-MM-DD)") }, singleLine = true, isError = date == null || date.isAfter(LocalDate.now()))
-            OutlinedTextField(timeText, { timeText = it }, label = { Text("Horário opcional") }, placeholder = { Text("HH:mm:ss") }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = timeText.isNotBlank() && time == null)
-            Text("Datas retroativas podem ficar sem horário. Primeira leitura/releitura é calculada pelo histórico do quadrinho.", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-            if (!valid) Text("Informe uma data e horário válidos, sem incluir o futuro.", color = MaterialTheme.colorScheme.error)
-            if (fixedIssue != null) Text(if (events.any { it.issueId == fixedIssue.id }) "Nova releitura" else "Primeira leitura")
+            OutlinedTextField(dateText, { dateText = it; if (editing == null) timeText = "" }, label = { Text(strings.getString(R.string.ui_date_yyyy_mm_dd)) }, singleLine = true, isError = date == null || date.isAfter(LocalDate.now()))
+            OutlinedTextField(timeText, { timeText = it }, label = { Text(strings.getString(R.string.ui_time_optional)) }, placeholder = { Text("HH:mm:ss") }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = timeText.isNotBlank() && time == null)
+            Text(strings.getString(R.string.ui_you_can_leave_the_time_blank_for_past_dates_the_comic_s_hist), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+            if (!valid) Text(strings.getString(R.string.ui_enter_a_valid_date_and_time_up_to_now), color = MaterialTheme.colorScheme.error)
+            if (fixedIssue != null) Text(if (events.any { it.issueId == fixedIssue.id }) strings.getString(R.string.ui_new_reread) else strings.getString(R.string.ui_first_read))
         } },
         confirmButton = { TextButton(enabled = valid && !submitting && (editing != null || selected.any { it.value }), onClick = {
             submitting = true
             if (editing != null) vm.editReading(editing.id, date!!, time) { submitting = false; onDismiss() }
             else vm.recordReadings(selected.filterValues { it }.keys.toList(), date!!, time, request) { submitting = false; onDismiss() }
-        }) { Text("Salvar") } }, dismissButton = { TextButton(enabled = !submitting, onClick = onDismiss) { Text("Cancelar") } })
+        }) { Text(strings.getString(R.string.ui_save)) } }, dismissButton = { TextButton(enabled = !submitting, onClick = onDismiss) { Text(strings.getString(R.string.ui_cancel)) } })
 }
 
 @Composable internal fun ReadingEventList(vm: PanelViewModel, events: List<ReadingEvent>, issues: Map<String, SavedIssue>, onIssue: (String) -> Unit) {
+    val strings = LocalContext.current.resources
     var editing by remember { mutableStateOf<ReadingEvent?>(null) }
     var deleting by remember { mutableStateOf<ReadingEvent?>(null) }
     editing?.let { event -> ReadingEventEditor(vm, issues.values.toList(), events, editing = event, onDismiss = { editing = null }) }
-    deleting?.let { event -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Excluir registro de leitura?") },
-        text = { Text("As estatísticas e o progresso do quadrinho serão recalculados. O quadrinho continuará na biblioteca.") },
-        confirmButton = { TextButton(onClick = { vm.deleteReading(event.id); deleting = null }) { Text("Excluir", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } }) }
+    deleting?.let { event -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(strings.getString(R.string.ui_delete_reading_entry)) },
+        text = { Text(strings.getString(R.string.ui_reading_statistics_and_progress_will_be_recalculated_the_com)) },
+        confirmButton = { TextButton(onClick = { vm.deleteReading(event.id); deleting = null }) { Text(strings.getString(R.string.ui_delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { deleting = null }) { Text(strings.getString(R.string.ui_cancel)) } }) }
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(events, key = { it.id }) { event ->
             val issue = issues[event.issueId]
             Column {
                 if (issue != null) IssueCard(issue.title, issue.series, issue.number, issue.image,
-                    "${event.readDate ?: event.readMonth ?: "Data desconhecida"} ${event.readTime.orEmpty()} · ${if (event.reread) "Releitura" else "Primeira leitura"}") { onIssue(issue.id) }
+                    "${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} · ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}") { onIssue(issue.id) }
                 FlowRow {
-                    TextButton(onClick = { editing = event }) { Text(if (event.readDate == null) "Completar data" else "Editar data") }
-                    TextButton(onClick = { deleting = event }) { Text("Excluir registro") }
+                    TextButton(onClick = { editing = event }) { Text(if (event.readDate == null) strings.getString(R.string.ui_add_date) else strings.getString(R.string.ui_edit_date)) }
+                    TextButton(onClick = { deleting = event }) { Text(strings.getString(R.string.ui_delete_entry)) }
                 }
             }
         }
