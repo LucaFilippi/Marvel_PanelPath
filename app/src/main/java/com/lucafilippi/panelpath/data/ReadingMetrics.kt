@@ -134,7 +134,7 @@ data class ReadingTarget(val key: String, val name: String, val remaining: Int, 
 
 fun readingTargets(issues: List<SavedIssue>, series: List<SavedSeries>, seriesKey: String? = null,
     sagaIds: Set<String>? = null, publisher: String? = null): List<ReadingTarget> {
-    val scoped = issues.distinctBy { it.id }.filter { (seriesKey == null || seriesIdentity(it) == seriesKey) &&
+    val scoped = issues.distinctBy { it.id }.withCanonicalSeries(series).filter { (seriesKey == null || seriesIdentity(it) == seriesKey) &&
         (sagaIds == null || it.id in sagaIds) && (publisher == null || it.publisher == publisher) }
     val external = series.filter { (seriesKey == null || "metron:${it.metronId}" == seriesKey) &&
         (publisher == null || it.publisher == publisher || scoped.any { issue -> issue.metronSeriesId == it.metronId }) &&
@@ -152,7 +152,7 @@ fun readingTargets(issues: List<SavedIssue>, series: List<SavedSeries>, seriesKe
 
 fun libraryPendingReadings(issues: List<SavedIssue>, series: List<SavedSeries>, seriesKey: String? = null,
     sagaIds: Set<String>? = null, publisher: String? = null): Int {
-    val scoped = issues.distinctBy { it.id }.filter { (seriesKey == null || seriesIdentity(it) == seriesKey) &&
+    val scoped = issues.distinctBy { it.id }.withCanonicalSeries(series).filter { (seriesKey == null || seriesIdentity(it) == seriesKey) &&
         (sagaIds == null || it.id in sagaIds) && (publisher == null || it.publisher == publisher) }
     val parents = series.filter { it.inLibrary && (seriesKey == null || "metron:${it.metronId}" == seriesKey) && (publisher == null || it.publisher == publisher) }
     val parentIds = parents.map { it.metronId }.toSet()

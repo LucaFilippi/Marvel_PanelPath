@@ -95,9 +95,9 @@ class BackupDatabaseTest {
             val before = db.issues().byId(issue.id)!!
             var calls = 0
             val repair = MetadataRepair(db, { id ->
-                calls++; ApiResult.Success(SeriesDto(id, "Official series", 1999, volume = 3))
+                calls++; ApiResult.Success(CatalogSeries(id, "Official series", 1999, volume = 3))
             }, { id ->
-                calls++; ApiResult.Success(IssueDto(id, IssueSeriesDto(2392, "Official series", volume = 3),
+                calls++; ApiResult.Success(CatalogIssue(id, CatalogIssueSeries(2392, "Official series", volume = 3),
                     "7", "Official issue", coverDate = "1999-05-01"))
             })
             var result: MetadataProgress? = null

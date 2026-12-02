@@ -23,7 +23,7 @@ fun readBackup(input: InputStream): PanelBackup {
         Charsets.UTF_8.newDecoder()))
     val root = backupJson.getAdapter(JsonElement::class.java).read(reader).asJsonObject
     require(reader.peek() == com.google.gson.stream.JsonToken.END_DOCUMENT) { "Unexpected data after the backup." }
-    require(root.get("format")?.asString == "PanelPath" && root.get("schemaVersion")?.asString == "1") { "Unsupported PanelPath backup format." }
+    require(root.get("format")?.asString == "PanelPath" && root.get("schemaVersion")?.asString in setOf("1", "2")) { "Unsupported PanelPath backup format." }
     val required = mapOf(
         "issues" to "id source title series number status addedAt modifiedAt inLibrary queued queuePosition",
         "series" to "id metronId title savedAt inLibrary favorite",
@@ -57,7 +57,7 @@ fun readBackup(input: InputStream): PanelBackup {
 }
 
 internal fun validateBackup(data: PanelBackup) {
-    require(data.format == "PanelPath" && data.schemaVersion == 1 && data.appVersion.isNotBlank()) { "Unsupported PanelPath backup format." }
+    require(data.format == "PanelPath" && data.schemaVersion in 1..2 && data.appVersion.isNotBlank()) { "Unsupported PanelPath backup format." }
     Instant.parse(data.exportedAt)
     fun <T> unique(items: List<T>, label: String): Set<T> = items.toSet().also {
         require(it.size == items.size && items.none { value -> value is String && value.isBlank() }) { "Invalid or duplicate $label." }
@@ -67,8 +67,22 @@ internal fun validateBackup(data: PanelBackup) {
     val sagaIds = unique(data.sagas.map { it.id }, "saga IDs")
     val entryIds = unique(data.entries.map { it.id }, "entry IDs")
     val seriesEntries = data.entries.filter { it.type == SagaEntryType.SERIES }.map { it.id }.toSet()
-    unique(data.issues.mapNotNull { it.metronId }, "Metron issue IDs")
-    unique(data.series.map { it.metronId }, "Metron series IDs")
+    unique(data.issues.mapNotNull { it.metronId }, "catalog issue IDs")
+    unique(data.series.map { it.metronId }, "catalog series IDs")
+    if (data.schemaVersion == 2) {
+        require(data.issues.all { issue ->
+            val provider = issue.metronId?.let(ComicProvider::fromKey)
+            (issue.metronId == null || provider?.source == issue.source ||
+                (provider == ComicProvider.METRON && issue.source == SourceType.MANUAL)) &&
+                (issue.metronSeriesId == null || ComicProvider.fromKey(issue.metronSeriesId) != null) &&
+                issue.catalogLinks().valid()
+        } && data.series.all { series ->
+            val provider = ComicProvider.fromKey(series.metronId)
+            provider != null && (series.source == null || series.source == provider.source.name) && series.catalogLinks().valid()
+        }) {
+            "Invalid catalog identifiers."
+        }
+    }
     unique(data.tracked.map { it.id }, "membership IDs")
     unique(data.tracked.map { it.entryId to it.issueId }, "saga membership")
     unique(data.events.map { it.id }, "reading IDs")
@@ -111,15 +125,17 @@ private fun Writer.csv(vararg fields: Any?) {
 }
 
 fun writeReadingCsv(data: PanelBackup, output: Writer) = with(output) {
-    csv("title", "series", "volume", "issue", "publication_date", "status", "reading_date", "reading_time", "rating", "favorite", "api_id", "reread", "publication_year")
+    csv("title", "series", "volume", "issue", "publication_date", "status", "reading_date", "reading_time", "rating", "favorite", "api_id", "reread", "publication_year", "provider", "panelpath_id", "metron_id", "gcd_id", "comic_vine_id")
     val events = data.events.groupBy { it.issueId }
     val parents = data.series.associateBy { it.metronId }
     data.issues.forEach { issue ->
-        val parent = parents[issue.metronSeriesId]
+        val parent = parents[issue.metronSeriesId] ?: data.series.singleOrNull { it.matchesCatalogId(issue.metronSeriesId) }
+        val links = issue.catalogLinks()
         (events[issue.id]?.map { it } ?: listOf(null)).forEach { event ->
             csv(issue.title.validTitle(), parent?.title.validTitle() ?: issue.series.validTitle(), issue.volume ?: parent?.volume,
                 issue.number, issue.publicationDate, issue.status.name, event?.readDate ?: event?.readMonth, event?.readTime,
-                issue.rating, parent?.favorite, issue.metronId, event?.reread, issue.year)
+                issue.rating, parent?.favorite, issue.metronId?.let { ComicProvider.fromKey(it)?.externalId(it) },
+                event?.reread, issue.year, issue.source.name, issue.id, links.metron, links.gcd, links.comicVine)
         }
     }
 }
@@ -137,7 +153,7 @@ fun writeStatisticsCsv(data: PanelBackup, output: Writer) = with(output) {
     counts("year", months.map { it.substringBeforeLast('-') })
     counts("weekday", dates.map { it.dayOfWeek.name })
     val completions = data.events.filter { !it.reread }.associateBy { it.issueId }
-    val bySeries = data.issues.groupBy { it.metronSeriesId }
+    val bySeries = data.issues.withCanonicalSeries(data.series).groupBy { it.metronSeriesId }
     data.series.forEach { series ->
         val members = bySeries[series.metronId].orEmpty()
         if (series.issueCount != null && series.issueCount > 0 && members.size == series.issueCount && members.all { it.status == ReadingStatus.COMPLETED }) {
@@ -149,3 +165,6 @@ fun writeStatisticsCsv(data: PanelBackup, output: Writer) = with(output) {
     (0..5).forEach { csv("rating_distribution", null, it, ratings[it] ?: 0) }
     csv("unknown_reading_date", null, null, data.events.count { it.readDate == null && it.readMonth == null })
 }
+
+private fun CatalogLinks.valid() = (metron == null || metron > 0) &&
+    (gcd == null || gcd in 1..Int.MAX_VALUE / 2) && (comicVine == null || comicVine in 1..Int.MAX_VALUE / 2)

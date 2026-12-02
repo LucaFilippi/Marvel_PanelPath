@@ -33,8 +33,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,6 +48,7 @@ import com.lucafilippi.panelpath.data.*
     vm: PanelViewModel, onManual: () -> Unit, onIssue: (String) -> Unit,
     onSeries: (Int) -> Unit, onSaga: (String) -> Unit, onSettings: () -> Unit, onQueue: () -> Unit, onHistory: () -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val issues by vm.issues.collectAsStateWithLifecycle()
     val series by vm.savedSeries.collectAsStateWithLifecycle()
     val sagas by vm.sagas.collectAsStateWithLifecycle()
@@ -71,17 +73,17 @@ import com.lucafilippi.panelpath.data.*
         LazyVerticalGrid(columns = GridCells.Adaptive(minCoverCell), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             if (tab == 0 && continueRows.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeading("Continue Reading")
+                    SectionHeading(strings.getString(R.string.ui_continue_reading))
                     continueRows.take(4).forEach { row ->
                         Card(onClick = { row.nextIssue?.let { onIssue(it.id) } }, shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
                             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CoverArt(row.series.image, row.series.title, Modifier.size(54.dp, 72.dp))
                                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                                     Text(row.series.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${row.completed} of ${row.series.issueCount ?: "?"} issues read", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-                                    Text("Next: #${row.nextIssue?.number ?: "?"}", color = PanelPalette.accent)
+                                    Text(strings.getString(R.string.ui_of_issues_read, row.completed, row.series.issueCount ?: "?"), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                                    Text(strings.getString(R.string.ui_next, row.nextIssue?.number ?: "?"), color = PanelPalette.accent)
                                 }
-                                Icon(Icons.Outlined.ChevronRight, contentDescription = "Continue", tint = PanelPalette.accent)
+                                Icon(Icons.Outlined.ChevronRight, contentDescription = strings.getString(R.string.ui_continue_2e026), tint = PanelPalette.accent)
                             }
                         }
                     }
@@ -94,11 +96,11 @@ import com.lucafilippi.panelpath.data.*
                         CoverArt(activeSaga.cover, activeSaga.name, Modifier.width(112.dp).height(150.dp))
                         Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(activeSaga.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Text("Continue your journey", color = PanelPalette.muted)
-                            Text("${activeProgress.completed} of ${activeProgress.total} issues", color = PanelPalette.muted)
+                            Text(strings.getString(R.string.ui_continue_your_journey), color = PanelPalette.muted)
+                            Text(strings.getString(R.string.ui_of_issues, activeProgress.completed, activeProgress.total), color = PanelPalette.muted)
                             PanelProgress(activeProgress.percent / 100f, Modifier.fillMaxWidth())
                             activeProgress.nextIssueId?.let { next ->
-                                Button(onClick = { onIssue(next) }, colors = panelActionColors()) { Text("Continue  ›") }
+                                Button(onClick = { onIssue(next) }, colors = panelActionColors()) { Text(strings.getString(R.string.ui_continue_ab346)) }
                             }
                         }
                     }
@@ -108,33 +110,35 @@ import com.lucafilippi.panelpath.data.*
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val selected = issues.filter { selection[it.id] == true }
                     if (selected.isNotEmpty()) {
-                        Text("${selected.size} selected")
+                        Text(strings.getString(R.string.ui_selected, selected.size))
                         Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            listOf("Read", "Unread", "Queue", "Remove").forEach { action -> TextButton(onClick = { vm.bulkAction(selected, action); selection.clear() }) { Text(action) } }
-                            TextButton(onClick = { selection.clear() }) { Text("Clear") }
+                            bulkActions(strings).forEach { (action, label) ->
+                                TextButton(onClick = { vm.bulkAction(selected, action); selection.clear() }) { Text(label) }
+                            }
+                            TextButton(onClick = { selection.clear() }) { Text(strings.getString(R.string.ui_clear)) }
                         }
                     }
-                    SectionHeading("My Library", "${savedIssues.size} issues  ·  ${completed.size} completed")
+                    SectionHeading(strings.getString(R.string.ui_my_library), strings.getString(R.string.ui_issues_completed_91a45, savedIssues.size, completed.size))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledTonalButton(onClick = onHistory) { Text("Reading History") }
-                        FilledTonalButton(onClick = onQueue) { Text("Reading Queue · ${issues.count { it.queued }}") }
-                        TextButton(onClick = onManual) { Text("+ Add comic manually") }
+                        FilledTonalButton(onClick = onHistory) { Text(strings.getString(R.string.ui_reading_history)) }
+                        FilledTonalButton(onClick = onQueue) { Text(strings.getString(R.string.ui_reading_queue_36266, issues.count { it.queued })) }
+                        TextButton(onClick = onManual) { Text(strings.getString(R.string.ui_add_comic_manually_2e64d)) }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("All", "Series", "Issues", "Completed").forEachIndexed { index, label ->
+                        listOf(strings.getString(R.string.ui_all), strings.getString(R.string.ui_series), strings.getString(R.string.ui_issues_30ce4), strings.getString(R.string.ui_completed)).forEachIndexed { index, label ->
                             FilterChip(tab == index, onClick = { vm.updateLibraryPreferences { it.copy(libraryTab = index) } }, label = { Text(label) },
                                 shape = PanelShape.control)
                         }
                     }
                     if (tab == 0 || tab == 1) {
-                        OutlinedTextField(librarySearch, { librarySearch = it }, label = { Text("Search saved series") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(librarySearch, { librarySearch = it }, label = { Text(strings.getString(R.string.ui_search_saved_series)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LibraryFilter.values().forEach { option -> FilterChip(libraryFilter == option, onClick = { vm.updateLibraryPreferences { it.copy(libraryFilter = option.name) } }, label = { Text(option.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }) }) }
+                            LibraryFilter.values().forEach { option -> FilterChip(libraryFilter == option, onClick = { vm.updateLibraryPreferences { it.copy(libraryFilter = option.name) } }, label = { Text(option.displayName(strings)) }) }
                         }
                         var sortMenu by remember { mutableStateOf(false) }
                         Box {
-                            TextButton(onClick = { sortMenu = true }) { Text("Sort: ${librarySort.name.lowercase().replace('_', ' ')}") }
-                            DropdownMenu(sortMenu, { sortMenu = false }) { LibrarySort.values().forEach { option -> DropdownMenuItem(text = { Text(option.name.lowercase().replace('_', ' ')) }, onClick = { vm.updateLibraryPreferences { it.copy(librarySort = option.name) }; sortMenu = false }) } }
+                            TextButton(onClick = { sortMenu = true }) { Text(strings.getString(R.string.ui_sort, librarySort.displayName(strings))) }
+                            DropdownMenu(sortMenu, { sortMenu = false }) { LibrarySort.values().forEach { option -> DropdownMenuItem(text = { Text(option.displayName(strings)) }, onClick = { vm.updateLibraryPreferences { it.copy(librarySort = option.name) }; sortMenu = false }) } }
                         }
                     }
                 }
@@ -144,38 +148,39 @@ import com.lucafilippi.panelpath.data.*
             }
             if (tab == 0 || tab == 2) gridItems(savedIssues, key = { "issue-${it.id}" }) { item ->
                 Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(selection[item.id] == true, { selection[item.id] = it }); Text("Select issue", style = MaterialTheme.typography.labelSmall) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(selection[item.id] == true, { selection[item.id] = it }); Text(strings.getString(R.string.ui_select_issue), style = MaterialTheme.typography.labelSmall) }
                     IssueLibraryCard(item) { onIssue(item.id) }
                     IssueQuickActions(vm, item, onIssue)
                 }
             }
             if (tab == 3) gridItems(completed, key = { "completed-${it.id}" }) { item ->
                 Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(selection[item.id] == true, { selection[item.id] = it }); Text("Select issue", style = MaterialTheme.typography.labelSmall) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(selection[item.id] == true, { selection[item.id] = it }); Text(strings.getString(R.string.ui_select_issue), style = MaterialTheme.typography.labelSmall) }
                     IssueLibraryCard(item) { onIssue(item.id) }
                     IssueQuickActions(vm, item, onIssue)
                 }
             }
             if ((tab == 0 && shownSeries.isEmpty() && savedIssues.isEmpty()) || (tab == 1 && shownSeries.isEmpty()) ||
                 (tab == 2 && savedIssues.isEmpty()) || (tab == 3 && completed.isEmpty())) item(span = { GridItemSpan(maxLineSpan) }) {
-                PanelNotice(when (tab) { 1 -> "No series saved yet. Find one in Search."; 2 -> "No issues saved yet. Add a comic or search Metron."; 3 -> "Completed issues will appear here, including issues finished in Sagas."; else -> "Your library is empty. Add a comic to begin." })
+                PanelNotice(when (tab) { 1 -> strings.getString(R.string.ui_no_series_saved_yet_find_one_in_search); 2 -> strings.getString(R.string.ui_no_issues_saved_yet_add_a_comic_or_search_metron); 3 -> strings.getString(R.string.ui_completed_issues_will_appear_here_including_issues_finished_); else -> strings.getString(R.string.ui_your_library_is_empty_add_a_comic_to_begin) })
             }
         }
     }
 }
 
 @Composable private fun SeriesLibraryCard(series: SavedSeries, completed: Int, onFavorite: () -> Unit, onClick: () -> Unit) {
+    val strings = LocalContext.current.resources
     Card(onClick = onClick, shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
         Column {
             CoverArt(series.image, series.title, Modifier.fillMaxWidth().aspectRatio(.68f))
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(series.title.seriesLabel(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(series.title.displaySeriesTitle(strings), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 listOfNotNull(series.year?.toString(), series.volume?.let { "Vol. $it" }).joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = onFavorite, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (series.favorite) "♥ Favorite" else "♡ Favorite", color = if (series.favorite) PanelPalette.accent else PanelPalette.muted) }
-                    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Open") }
+                    TextButton(onClick = onFavorite, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (series.favorite) strings.getString(R.string.ui_favorite) else strings.getString(R.string.ui_favorite_328d0), color = if (series.favorite) PanelPalette.accent else PanelPalette.muted) }
+                    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(strings.getString(R.string.ui_open)) }
                 }
-                Text(if (series.issueCount != null) "$completed of ${series.issueCount} issues" else "$completed completed", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                Text(if (series.issueCount != null) strings.getString(R.string.ui_of_issues, completed, series.issueCount) else strings.getString(R.string.ui_completed_04c16, completed), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                 series.issueCount?.takeIf { it > 0 }?.let { PanelProgress(completed.toFloat() / it, Modifier.fillMaxWidth()) }
             }
         }
@@ -183,11 +188,12 @@ import com.lucafilippi.panelpath.data.*
 }
 
 @Composable private fun IssueLibraryCard(issue: SavedIssue, onClick: () -> Unit) {
+    val strings = LocalContext.current.resources
     Card(onClick = onClick, shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
         Column {
             CoverArt(issue.image, issue.title, Modifier.fillMaxWidth().aspectRatio(.68f))
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(issue.title.issueLabel(), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(issue.title.displayIssueTitle(strings), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val edition = listOfNotNull(issue.volume?.let { "Vol. $it" }, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
                 if (edition.isNotEmpty()) Text(edition, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                 Text(issue.status.label(), color = if (issue.status == ReadingStatus.COMPLETED) PanelPalette.success else PanelPalette.muted,
@@ -197,88 +203,138 @@ import com.lucafilippi.panelpath.data.*
     }
 }
 
-@Composable internal fun SearchV2Screen(vm: PanelViewModel, onSeries: (Int) -> Unit, onIssue: (Int) -> Unit, onSettings: () -> Unit) {
-    val hasToken by vm.hasToken.collectAsStateWithLifecycle()
+@Composable internal fun SearchV2Screen(
+    vm: PanelViewModel,
+    onSeries: (Int) -> Unit,
+    onIssue: (Int) -> Unit,
+    onSettings: () -> Unit,
+    onProviders: () -> Unit
+) {
+    val strings = LocalContext.current.resources
     val series by vm.searchResults.collectAsStateWithLifecycle()
     val issues by vm.issueSearchResults.collectAsStateWithLifecycle()
     val seriesNext by vm.searchHasNext.collectAsStateWithLifecycle()
     val issuesNext by vm.issueSearchHasNext.collectAsStateWithLifecycle()
     val savedSeries by vm.savedSeries.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
+    val busy by vm.searchBusy.collectAsStateWithLifecycle()
+    val query by vm.searchTerm.collectAsStateWithLifecycle()
+    val selection by vm.searchProvider.collectAsStateWithLifecycle()
+    val notice by vm.searchNotice.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
+    var showProviders by remember { mutableStateOf(false) }
+    val showSeries = tab != 2
+    val showIssues = tab != 1
+    val empty = (!showSeries || series.isEmpty()) && (!showIssues || issues.isEmpty())
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PanelHeader("Discover", "", onSettings)
-        if (!hasToken) {
-            PanelNotice("Online search needs your personal Metron token. Your Library and Sagas still work offline.")
-            Button(onClick = onSettings, colors = panelActionColors()) { Text("Configure token") }
-            return@Column
+        PanelHeader(strings.getString(R.string.ui_discover), "", onSettings)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { showProviders = true }) {
+                    Text(selection?.label ?: stringResource(R.string.provider_automatic))
+                }
+                DropdownMenu(showProviders, { showProviders = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.provider_automatic)) }, onClick = {
+                        vm.chooseSearchProvider(null); showProviders = false
+                    })
+                    ComicProvider.entries.forEach { provider ->
+                        DropdownMenuItem(text = { Text(provider.label) }, onClick = {
+                            vm.chooseSearchProvider(provider); showProviders = false
+                        })
+                    }
+                }
+            }
+            TextButton(onClick = onProviders) { Text(stringResource(R.string.provider_settings)) }
         }
-        OutlinedTextField(query, { query = it; vm.search(it) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-            placeholder = { Text("Search series or issues") }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
-            trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { query = ""; vm.search("") }) { Icon(Icons.Outlined.Close, "Clear search") } },
+        OutlinedTextField(query, vm::search, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            placeholder = { Text(strings.getString(R.string.ui_search_series_or_issues)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
+            trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Outlined.Close, strings.getString(R.string.ui_clear_search)) } },
             shape = PanelShape.control, colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = PanelPalette.surface, unfocusedContainerColor = PanelPalette.surface))
         FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("All", "Series", "Issues").forEachIndexed { index, label ->
+            listOf(strings.getString(R.string.ui_all), strings.getString(R.string.ui_series), strings.getString(R.string.ui_issues_30ce4)).forEachIndexed { index, label ->
                 FilterChip(tab == index, onClick = { tab = index }, label = { Text(label) }, shape = PanelShape.control)
             }
         }
-        if (busy && (series.isNotEmpty() || issues.isNotEmpty())) LinearProgressIndicator(color = PanelPalette.accent, modifier = Modifier.fillMaxWidth())
-        SectionHeading("Search Results", if (query.isBlank()) "Enter a title" else "Matching comics")
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp)) {
-            if (busy && series.isEmpty() && issues.isEmpty()) item { PanelLoading("Searching…") }
-            if (query.isNotBlank() && (tab == 0 || tab == 1)) items(series, key = { "series-${it.id}" }) { item ->
-                val cover = savedSeries.find { it.metronId == item.id }?.image ?: issues.firstOrNull { it.series?.id == item.id }?.image
-                SearchResultCard("Series", item.series.seriesLabel(), item.yearBegan?.toString(), item.publisher?.name, cover,
-                    { onSeries(item.id) }, { vm.saveSeries(item, cover) })
+        if (busy && !empty) LinearProgressIndicator(color = PanelPalette.accent, modifier = Modifier.fillMaxWidth())
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp)) {
+            item { SectionHeading(strings.getString(R.string.ui_search_results),
+                if (query.isBlank()) strings.getString(R.string.ui_enter_a_title) else strings.getString(R.string.ui_matching_comics)) }
+            if (notice != null) item { PanelNotice(notice.orEmpty()) }
+            if (query.isBlank() && (selection == null || selection == ComicProvider.GCD)) {
+                item { Text(stringResource(R.string.provider_issue_search_hint), color = PanelPalette.muted) }
             }
-            if (query.isNotBlank() && (tab == 0 || tab == 2)) items(issues, key = { "issue-${it.id}" }) { item ->
-                SearchResultCard("Issue", item.officialTitle().issueLabel(), item.coverDate?.take(4), item.series?.publisher?.name, item.image,
-                    { onIssue(item.id) }, { vm.saveMetron(item) {} })
+            if (busy && empty) item { PanelLoading(strings.getString(R.string.ui_searching)) }
+            if (showSeries) items(series, key = { "series-${it.id}" }) { item ->
+                val cover = savedSeries.find { it.matchesCatalogId(item.id) }?.image ?: item.image
+                    ?: issues.firstOrNull { it.series?.id == item.id }?.image
+                SearchResultCard(true, item.series.displaySeriesTitle(strings), item.yearBegan?.toString(),
+                    item.publisher?.name, cover, item.id, { onSeries(item.id) }, { vm.saveSeries(item, cover) })
             }
-            if (tab != 2 && seriesNext) item { TextButton(onClick = vm::loadMoreSeries) { Text("Load more series") } }
-            if (tab != 1 && issuesNext) item { TextButton(onClick = vm::loadMoreSearchIssues) { Text("Load more issues") } }
-            if (query.isNotBlank() && !busy && (tab != 1 || series.isEmpty()) && (tab != 2 || issues.isEmpty()) && series.isEmpty() && issues.isEmpty()) item {
-                PanelNotice("No matching comics found.")
+            if (showIssues) items(issues, key = { "issue-${it.id}" }) { item ->
+                SearchResultCard(false, item.officialTitle().displayIssueTitle(strings), item.coverDate?.take(4),
+                    item.publisher?.name ?: item.series?.publisher?.name, item.image, item.id,
+                    { onIssue(item.id) }, { vm.saveCatalogIssue(item) {} })
+            }
+            if (showSeries && seriesNext) item {
+                TextButton(onClick = vm::loadMoreSeries, enabled = !busy) { Text(strings.getString(R.string.ui_load_more_series)) }
+            }
+            if (showIssues && issuesNext) item {
+                TextButton(onClick = vm::loadMoreSearchIssues, enabled = !busy) { Text(strings.getString(R.string.ui_load_more_issues)) }
+            }
+            if (query.isNotBlank() && !busy && empty) {
+                if (notice == null) item { PanelNotice(strings.getString(R.string.ui_no_matching_comics_found)) }
+                item {
+                    TextButton(onClick = { showProviders = true }) { Text(stringResource(R.string.provider_manual_alternative)) }
+                }
             }
         }
     }
 }
 
-@Composable private fun SearchResultCard(type: String, title: String, year: String?, publisher: String?, cover: String?, onOpen: () -> Unit, onSave: () -> Unit) {
+@Composable private fun SearchResultCard(isSeries: Boolean, title: String, year: String?, publisher: String?, cover: String?, key: Int, onOpen: () -> Unit, onSave: () -> Unit) {
+    val strings = LocalContext.current.resources
+    val type = if (isSeries) strings.getString(R.string.ui_series_74f19) else strings.getString(R.string.ui_issue)
     Card(onClick = onOpen, shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             CoverArt(cover, title, Modifier.width(84.dp).height(110.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Surface(color = if (type == "Series") PanelPalette.editorial else PanelPalette.track,
-                    contentColor = if (type == "Series") PanelPalette.accent else PanelPalette.ink, shape = PanelShape.control) {
+                Surface(color = if (isSeries) PanelPalette.editorial else PanelPalette.track,
+                    contentColor = if (isSeries) PanelPalette.accent else PanelPalette.ink, shape = PanelShape.control) {
                     Text(type, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 year?.let { Text("($it)", color = PanelPalette.muted) }
                 publisher?.let { Text(it, color = PanelPalette.muted, maxLines = 1) }
+                ComicProvider.fromKey(key)?.let { Text(stringResource(R.string.provider_source, it.label), color = PanelPalette.muted, style = MaterialTheme.typography.labelSmall) }
             }
-            IconButton(onClick = onSave) { Icon(Icons.Outlined.BookmarkAdd, contentDescription = "Save $type", tint = Color.White) }
+            IconButton(onClick = onSave) { Icon(Icons.Outlined.BookmarkAdd, contentDescription = strings.getString(R.string.ui_save_f8fb4, type), tint = Color.White) }
         }
     }
 }
 
-@Composable internal fun SettingsV2Screen(vm: PanelViewModel, onBackup: () -> Unit, onBack: () -> Unit) {
+@Composable internal fun SettingsV2Screen(
+    vm: PanelViewModel,
+    onBackup: () -> Unit,
+    onProviders: () -> Unit,
+    language: PanelLanguage,
+    onLanguage: (PanelLanguage) -> Unit,
+    onTutorial: () -> Unit,
+    onBack: () -> Unit
+) {
+    val strings = LocalContext.current.resources
     val profile by vm.profile.collectAsStateWithLifecycle()
-    val connected by vm.hasToken.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showName by remember { mutableStateOf(false) }
-    var showToken by remember { mutableStateOf(false) }
+    var showLanguage by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<Pair<String, String>?>(null) }
     var name by remember(profile?.name) { mutableStateOf(profile?.name.orEmpty()) }
-    var token by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, strings.getString(R.string.ui_back)) }
             Spacer(Modifier.width(12.dp))
-            Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+            Text(strings.getString(R.string.ui_settings), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         }
         EditorialPanel {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
@@ -287,82 +343,91 @@ import com.lucafilippi.panelpath.data.*
                     Text(profile?.name?.take(1)?.uppercase() ?: "P", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(profile?.name ?: "Reader", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Local reading profile", color = PanelPalette.muted)
-                    TextButton(onClick = { showName = true }, contentPadding = PaddingValues(0.dp)) { Text("Edit Profile") }
+                    Text(profile?.name ?: strings.getString(R.string.ui_reader), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(strings.getString(R.string.ui_local_reading_profile), color = PanelPalette.muted)
+                    TextButton(onClick = { showName = true }, contentPadding = PaddingValues(0.dp)) { Text(strings.getString(R.string.ui_edit_profile)) }
                 }
             }
         }
         Spacer(Modifier.height(24.dp))
-        SettingsTitle("Metron API")
-        Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (connected) "●  Connected" else "○  Not connected", fontWeight = FontWeight.Bold,
-                    color = if (connected) PanelPalette.success else PanelPalette.muted)
-                Text("Your personal API token", color = PanelPalette.muted)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (connected) "••••••••••••••••" else "No token saved", Modifier.weight(1f).background(PanelPalette.raised, PanelShape.control).padding(14.dp))
-                    Spacer(Modifier.width(8.dp))
-                    OutlinedButton(onClick = { showToken = true }) { Text("Manage", color = PanelPalette.accent) }
-                }
-                HorizontalDivider(color = PanelPalette.border)
-                SettingsRow("Test Connection", onClick = vm::testToken, enabled = connected && !busy, icon = Icons.Outlined.Lock)
-                Text("♙  Your token is stored securely on this device.", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        SettingsTitle("Preferences")
+        SettingsTitle(stringResource(R.string.provider_settings))
         Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                SettingsRow("Appearance", "Dark", { info = "Appearance" to "PanelPath currently uses the dark theme shown here." }, icon = Icons.Outlined.DarkMode)
-                HorizontalDivider(color = PanelPalette.border)
-                SettingsRow("Comic Library", "Saved locally", { info = "Comic Library" to "Saved series, issues, reading progress, and ratings are available in your Library." }, icon = Icons.Outlined.Book)
-                HorizontalDivider(color = PanelPalette.border)
-                SettingsRow("Data & Storage", "On this device", { info = "Data & Storage" to "Your reading data is stored on this device. Uninstalling the app may remove it." }, icon = Icons.Outlined.Storage)
+                SettingsRow(stringResource(R.string.provider_settings), stringResource(R.string.provider_settings_detail),
+                    onProviders, icon = Icons.Outlined.Lock)
             }
         }
         Spacer(Modifier.height(24.dp))
-        SettingsTitle("Data & Backup")
+        SettingsTitle(strings.getString(R.string.ui_preferences))
+        Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SettingsRow(stringResource(R.string.language), language.label, { showLanguage = true })
+                HorizontalDivider(color = PanelPalette.border)
+                SettingsRow(strings.getString(R.string.ui_appearance), strings.getString(R.string.ui_dark), { info = strings.getString(R.string.ui_appearance) to strings.getString(R.string.ui_panelpath_currently_uses_the_dark_theme_shown_here) }, icon = Icons.Outlined.DarkMode)
+                HorizontalDivider(color = PanelPalette.border)
+                SettingsRow(strings.getString(R.string.ui_comic_library), strings.getString(R.string.ui_saved_locally), { info = strings.getString(R.string.ui_comic_library) to strings.getString(R.string.ui_saved_series_issues_reading_progress_and_ratings_are_availab) }, icon = Icons.Outlined.Book)
+                HorizontalDivider(color = PanelPalette.border)
+                SettingsRow(strings.getString(R.string.ui_data_storage), strings.getString(R.string.ui_on_this_device), { info = strings.getString(R.string.ui_data_storage) to strings.getString(R.string.ui_your_reading_data_is_stored_on_this_device_uninstalling_the_) }, icon = Icons.Outlined.Storage)
+            }
+        }
+        Spacer(Modifier.height(24.dp))
+        SettingsTitle(strings.getString(R.string.ui_data_backup))
         Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                SettingsRow("Data & Backup", "Export, merge or restore your data", onBackup, icon = Icons.Outlined.Storage)
+                SettingsRow(strings.getString(R.string.ui_data_backup), strings.getString(R.string.ui_export_merge_or_restore_your_data), onBackup, icon = Icons.Outlined.Storage)
             }
         }
         Spacer(Modifier.height(24.dp))
-        SettingsTitle("Maintenance")
+        SettingsTitle(strings.getString(R.string.ui_maintenance))
         val repair by vm.metadataProgress.collectAsStateWithLifecycle()
         Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                SettingsRow("Repair Library Metadata", repair?.summary ?: "Recover missing series and issue titles", { vm.repairMetadata() }, enabled = repair?.running != true, icon = Icons.Outlined.Build)
+                SettingsRow(strings.getString(R.string.ui_repair_library_metadata), repair?.displaySummary(strings) ?: strings.getString(R.string.ui_recover_missing_series_and_issue_titles), { vm.repairMetadata() }, enabled = repair?.running != true, icon = Icons.Outlined.Build)
                 if (repair?.running == true) LinearProgressIndicator(progress = { (repair!!.checked.toFloat() / repair!!.total.coerceAtLeast(1)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
             }
         }
         Spacer(Modifier.height(24.dp))
-        SettingsTitle("About")
-        Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
+        SettingsTitle(stringResource(R.string.tutorial_help))
+        Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                SettingsRow("About PanelPath", onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/LucaFilippi/Marvel_PanelPath"))) }, icon = Icons.Outlined.Info)
-                HorizontalDivider(color = PanelPalette.border)
-                SettingsRow("Comic metadata provided by Metron", onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://metron.cloud/docs/"))) })
-                HorizontalDivider(color = PanelPalette.border)
-                SettingsRow("Version", BuildConfig.VERSION_NAME, { info = "Version" to "PanelPath ${BuildConfig.VERSION_NAME}" })
+                SettingsRow(stringResource(R.string.tutorial_restart), onClick = onTutorial)
             }
         }
-        Text("Made for comic readers.", Modifier.fillMaxWidth().padding(vertical = 28.dp), color = PanelPalette.muted, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    }
-    if (showName) AlertDialog(onDismissRequest = { showName = false }, title = { Text("Edit Profile") }, text = {
-        OutlinedTextField(name, { name = it }, label = { Text("Profile name") }, singleLine = true)
-    }, confirmButton = { TextButton(onClick = { vm.rename(name); showName = false }, enabled = name.isNotBlank()) { Text("Save") } },
-        dismissButton = { TextButton(onClick = { showName = false }) { Text("Cancel") } })
-    if (showToken) AlertDialog(onDismissRequest = { showToken = false }, title = { Text("Manage Metron token") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Enter your personal Metron API token to enable online search.")
-            OutlinedTextField(token, { token = it }, label = { Text("API token") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-            if (connected) TextButton(onClick = { vm.removeToken(); showToken = false }) { Text("Remove token", color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.height(24.dp))
+        SettingsTitle(strings.getString(R.string.ui_about))
+        Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SettingsRow(strings.getString(R.string.ui_about_panelpath), onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/LucaFilippi/Marvel_PanelPath"))) }, icon = Icons.Outlined.Info)
+                HorizontalDivider(color = PanelPalette.border)
+                SettingsRow(stringResource(R.string.provider_licenses), onClick = onProviders)
+                HorizontalDivider(color = PanelPalette.border)
+                val version = stringResource(R.string.beta_version)
+                val betaDetails = stringResource(R.string.beta_details)
+                SettingsRow(strings.getString(R.string.ui_version), version, { info = version to betaDetails })
+            }
         }
-    }, confirmButton = { TextButton(onClick = { vm.validateToken(token) { token = ""; showToken = false } }, enabled = token.isNotBlank() && !busy) { Text("Validate and save") } },
-        dismissButton = { TextButton(onClick = { showToken = false }) { Text("Cancel") } })
-    info?.let { (title, detail) -> AlertDialog(onDismissRequest = { info = null }, title = { Text(title) }, text = { Text(detail) }, confirmButton = { TextButton(onClick = { info = null }) { Text("OK") } }) }
+        Text(strings.getString(R.string.ui_made_for_comic_readers), Modifier.fillMaxWidth().padding(vertical = 28.dp), color = PanelPalette.muted, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+    if (showLanguage) AlertDialog(
+        onDismissRequest = { showLanguage = false },
+        title = { Text(stringResource(R.string.language)) },
+        text = {
+            LanguageOptions(language) {
+                showLanguage = false
+                onLanguage(it)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { showLanguage = false }) {
+                Text(stringResource(R.string.close_action))
+            }
+        }
+    )
+    if (showName) AlertDialog(onDismissRequest = { showName = false }, title = { Text(strings.getString(R.string.ui_edit_profile)) }, text = {
+        OutlinedTextField(name, { name = it }, label = { Text(strings.getString(R.string.ui_profile_name)) }, singleLine = true)
+    }, confirmButton = { TextButton(onClick = { vm.rename(name); showName = false }, enabled = name.isNotBlank()) { Text(strings.getString(R.string.ui_save)) } },
+        dismissButton = { TextButton(onClick = { showName = false }) { Text(strings.getString(R.string.ui_cancel)) } })
+    info?.let { (title, detail) -> AlertDialog(onDismissRequest = { info = null }, title = { Text(title) }, text = { Text(detail) }, confirmButton = { TextButton(onClick = { info = null }) { Text(strings.getString(R.string.ui_ok)) } }) }
 }
 
 @Composable private fun SettingsTitle(title: String) {
@@ -382,21 +447,23 @@ import com.lucafilippi.panelpath.data.*
 }
 
 @Composable internal fun RatingPicker(rating: Int?, onRate: (Int?) -> Unit) {
+    val strings = LocalContext.current.resources
     Column {
-        Text(if (rating == null) "Not rated" else "$rating / 5 stars")
+        Text(if (rating == null) strings.getString(R.string.ui_not_rated_4d592) else strings.getString(R.string.ui_5_stars, rating))
         FlowRow {
-            TextButton(onClick = { onRate(0) }) { Text("0 stars") }
+            TextButton(onClick = { onRate(0) }) { Text(strings.getString(R.string.ui_0_stars)) }
             (1..5).forEach { value ->
                 IconButton(onClick = { onRate(value) }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Star, contentDescription = "$value stars", tint = if (rating != null && value <= rating) PanelPalette.gold else PanelPalette.muted)
+                    Icon(Icons.Default.Star, contentDescription = strings.getString(R.string.ui_stars, value), tint = if (rating != null && value <= rating) PanelPalette.gold else PanelPalette.muted)
                 }
             }
         }
-        if (rating != null) TextButton(onClick = { onRate(null) }) { Text("Clear rating") }
+        if (rating != null) TextButton(onClick = { onRate(null) }) { Text(strings.getString(R.string.ui_clear_rating)) }
     }
 }
 
 @Composable internal fun RatingsScreen(vm: PanelViewModel, onIssue: (String) -> Unit, onSettings: () -> Unit) {
+    val strings = LocalContext.current.resources
     val all by vm.issues.collectAsStateWithLifecycle()
     var showRated by remember { mutableStateOf(true) }
     var sort by remember { mutableIntStateOf(0) }
@@ -404,17 +471,17 @@ import com.lucafilippi.panelpath.data.*
         when (sort) { 0 -> list.sortedByDescending { it.rating }; 1 -> list.sortedBy { it.rating }; else -> list.sortedByDescending { it.ratingUpdatedAt } }
     } else all.filter { it.status == ReadingStatus.COMPLETED && it.rating == null }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PanelHeader("My Ratings", "Your stories, your scores.", onSettings)
+        PanelHeader(strings.getString(R.string.ui_my_ratings), strings.getString(R.string.ui_your_stories_your_scores), onSettings)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(showRated, onClick = { showRated = true }, label = { Text("Rated") }, shape = PanelShape.control)
-            FilterChip(!showRated, onClick = { showRated = false }, label = { Text("Not Rated") }, shape = PanelShape.control)
+            FilterChip(showRated, onClick = { showRated = true }, label = { Text(strings.getString(R.string.ui_rated)) }, shape = PanelShape.control)
+            FilterChip(!showRated, onClick = { showRated = false }, label = { Text(strings.getString(R.string.ui_not_rated)) }, shape = PanelShape.control)
         }
         if (showRated) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Highest", "Lowest", "Recent").forEachIndexed { index, label ->
+            listOf(strings.getString(R.string.ui_highest), strings.getString(R.string.ui_lowest), strings.getString(R.string.ui_recent)).forEachIndexed { index, label ->
                 FilterChip(sort == index, onClick = { sort = index }, label = { Text(label) }, shape = PanelShape.control)
             }
         }
-        if (shown.isEmpty()) Text(if (showRated) "No rated issues yet." else "No completed issues waiting for a rating.", color = PanelPalette.muted, modifier = Modifier.padding(top = 24.dp))
+        if (shown.isEmpty()) Text(if (showRated) strings.getString(R.string.ui_no_rated_issues_yet) else strings.getString(R.string.ui_no_completed_issues_waiting_for_a_rating), color = PanelPalette.muted, modifier = Modifier.padding(top = 24.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(shown, key = { it.id }) { issue ->
                 Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
@@ -429,49 +496,54 @@ import com.lucafilippi.panelpath.data.*
 }
 
 @Composable internal fun SagaPickerDialog(vm: PanelViewModel, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val strings = LocalContext.current.resources
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     var newName by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text("Choose a Saga") }, text = {
+    AlertDialog(onDismissRequest = onDismiss, title = { Text(strings.getString(R.string.ui_choose_a_saga)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             sagas.forEach { saga -> TextButton(onClick = { onPick(saga.id) }) { Text(saga.name) } }
-            OutlinedTextField(newName, { newName = it }, label = { Text("Or create a Saga") })
-            TextButton(onClick = { vm.createSaga(newName, "") { onPick(it) } }, enabled = newName.isNotBlank()) { Text("Create and choose") }
+            OutlinedTextField(newName, { newName = it }, label = { Text(strings.getString(R.string.ui_or_create_a_saga)) })
+            TextButton(onClick = { vm.createSaga(newName, "") { onPick(it) } }, enabled = newName.isNotBlank()) { Text(strings.getString(R.string.ui_create_and_choose)) }
         }
-    }, confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+    }, confirmButton = { TextButton(onClick = onDismiss) { Text(strings.getString(R.string.ui_cancel)) } })
 }
 
 @Composable internal fun SavedDetailsV2Screen(vm: PanelViewModel, id: String, onDone: () -> Unit) {
+    val strings = LocalContext.current.resources
     val issues by vm.issues.collectAsStateWithLifecycle()
     val issue = issues.find { it.id == id }
     var choosingSaga by remember { mutableStateOf(false) }
     var readingEditor by remember { mutableStateOf(false) }
     val readingEvents by vm.readingEvents.collectAsStateWithLifecycle()
-    if (issue == null) { PanelLoading("Loading issue…"); return }
+    if (issue == null) { PanelLoading(strings.getString(R.string.ui_loading_issue)); return }
     if (readingEditor) ReadingEventEditor(vm, issues, readingEvents, fixedIssue = issue, onDismiss = { readingEditor = false })
     if (choosingSaga) SagaPickerDialog(vm, { vm.addIssueToSaga(it, issue); choosingSaga = false }, { choosingSaga = false })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ComicHero(issue.title.issueLabel(), issue.image, listOfNotNull(issue.series.takeIf { it.isNotBlank() },
+        ComicHero(issue.title.displayIssueTitle(strings), issue.image, listOfNotNull(issue.series.takeIf { it.isNotBlank() },
             issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.volume?.let { "Vol. $it" }, issue.year?.toString()).joinToString(" · "))
-        AnalyticsCard("Reading status") { StatusPicker(issue.status, showLabel = false) { vm.setStatus(issue, it) } }
-        AnalyticsCard("Comic details") {
-            issue.publisher?.let { Text("Publisher: $it", color = PanelPalette.muted) }
-            Text("Source: ${issue.source.name.lowercase().replaceFirstChar { it.uppercase() }}", color = PanelPalette.muted,
+        AnalyticsCard(strings.getString(R.string.ui_reading_status)) { StatusPicker(issue.status, showLabel = false) { vm.setStatus(issue, it) } }
+        AnalyticsCard(strings.getString(R.string.ui_comic_details)) {
+            issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it), color = PanelPalette.muted) }
+            Text(strings.getString(R.string.ui_source, issue.source.displayName(strings)), color = PanelPalette.muted,
                 style = MaterialTheme.typography.bodySmall)
+            issue.metronId?.let { CatalogSourceLink(it, isSeries = false, showLabel = false) }
             issue.description?.let { Text(it) }
         }
-        OutlinedButton(onClick = { if (issue.queued) vm.unqueueIssue(issue) else vm.queueIssue(issue) }) { Text(if (issue.queued) "Remove from Reading Queue" else "Add to Reading Queue") }
-        OutlinedButton(onClick = { readingEditor = true }) { Text("Registrar leitura / releitura") }
-        AnalyticsCard("Rating") { RatingPicker(issue.rating) { vm.rate(issue, it) } }
-        Button(onClick = { choosingSaga = true }) { Text("Add to Saga") }
-        if (issue.inLibrary) OutlinedButton(onClick = { vm.remove(issue, onDone) }) { Text("Remove from Library", color = MaterialTheme.colorScheme.error) }
-        else OutlinedButton(onClick = { vm.saveLocalIssue(issue) }) { Text("Save to Library") }
+        OutlinedButton(onClick = { if (issue.queued) vm.unqueueIssue(issue) else vm.queueIssue(issue) }) { Text(if (issue.queued) strings.getString(R.string.ui_remove_from_reading_queue) else strings.getString(R.string.ui_add_to_reading_queue)) }
+        OutlinedButton(onClick = { readingEditor = true }) { Text(strings.getString(R.string.ui_log_reading_or_rereading)) }
+        AnalyticsCard(strings.getString(R.string.ui_rating)) { RatingPicker(issue.rating) { vm.rate(issue, it) } }
+        Button(onClick = { choosingSaga = true }) { Text(strings.getString(R.string.ui_add_to_saga_97602)) }
+        if (issue.inLibrary) OutlinedButton(onClick = { vm.remove(issue, onDone) }) { Text(strings.getString(R.string.ui_remove_from_library_a3c22), color = MaterialTheme.colorScheme.error) }
+        else OutlinedButton(onClick = { vm.saveLocalIssue(issue) }) { Text(strings.getString(R.string.ui_save_to_library_b944d)) }
     }
 }
 
 @Composable internal fun RemoteIssueV2Screen(vm: PanelViewModel, id: Int, targetSaga: String, onDone: () -> Unit) {
+    val strings = LocalContext.current.resources
     LaunchedEffect(id) { vm.openIssue(id) }
     val data by vm.selectedIssue.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
+    val busy by vm.issueBusy.collectAsStateWithLifecycle()
+    val failure by vm.issueFailure.collectAsStateWithLifecycle()
     val issues by vm.issues.collectAsStateWithLifecycle()
     var choosingSaga by remember { mutableStateOf(false) }
     var readingIssue by remember { mutableStateOf<SavedIssue?>(null) }
@@ -479,59 +551,62 @@ import com.lucafilippi.panelpath.data.*
     readingIssue?.let { local -> ReadingEventEditor(vm, issues, readingEvents, fixedIssue = local, onDismiss = { readingIssue = null }) }
     if (choosingSaga && data != null) SagaPickerDialog(vm, { vm.addRemoteIssueToSaga(it, data!!); choosingSaga = false }, { choosingSaga = false })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (busy && data == null) PanelLoading("Loading issue…")
+        if (busy && data == null) PanelLoading(strings.getString(R.string.ui_loading_issue))
         else if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (failure != null) PanelNotice(failure.orEmpty())
         data?.let { issue ->
-            ComicHero(issue.officialTitle().issueLabel(), issue.image, listOfNotNull(issue.series?.name,
+            ComicHero(issue.officialTitle().displayIssueTitle(strings), issue.image, listOfNotNull(issue.series?.name,
                 issue.number?.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · "))
-            val canonical = issues.find { it.metronId == issue.id }
-            if (canonical?.inLibrary != true) Button(onClick = { vm.saveMetron(issue, onDone) }, colors = panelActionColors()) { Text("Add to Library") }
-            else Text("Saved in Library", color = PanelPalette.success)
-            AnalyticsCard("Reading status") {
+            val canonical = issues.find { it.metronId == issue.id } ?: issues.singleOrNull { it.matchesCatalogId(issue.id) }
+            if (canonical?.inLibrary != true) Button(onClick = { vm.saveCatalogIssue(issue, onDone) }, colors = panelActionColors()) { Text(strings.getString(R.string.ui_add_to_library_84540)) }
+            else Text(strings.getString(R.string.ui_saved_in_library), color = PanelPalette.success)
+            AnalyticsCard(strings.getString(R.string.ui_reading_status)) {
                 StatusPicker(canonical?.status ?: ReadingStatus.WANT_TO_READ, showLabel = false) { vm.setRemoteStatus(issue, it) }
             }
-            AnalyticsCard("Comic details") {
-                issue.coverDate?.let { Text("Cover date: $it", color = PanelPalette.muted) }
-                Text("Metadata: Metron Comic Book Database", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+            AnalyticsCard(strings.getString(R.string.ui_comic_details)) {
+                issue.coverDate?.let { Text(strings.getString(R.string.ui_cover_date, it.displayDate(strings)), color = PanelPalette.muted) }
+                issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it.name), color = PanelPalette.muted) }
+                CatalogSourceLink(issue.id, isSeries = false)
                 issue.desc?.let { Text(it) }
             }
-            if (canonical == null) OutlinedButton(onClick = { vm.queueRemote(issue) }) { Text("Add to Reading Queue") }
-            if (canonical != null) OutlinedButton(onClick = { if (canonical.queued) vm.unqueueIssue(canonical) else vm.queueIssue(canonical) }) { Text(if (canonical.queued) "Remove from Reading Queue" else "Add to Reading Queue") }
-            OutlinedButton(onClick = { vm.prepareReading(issue) { readingIssue = it } }) { Text("Registrar leitura / releitura") }
-            AnalyticsCard("Rating") { RatingPicker(canonical?.rating) { vm.rateRemote(issue, it) } }
-            Button(onClick = { if (targetSaga.isBlank()) choosingSaga = true else vm.addRemoteIssueToSaga(targetSaga, issue) }) { Text("Add to Saga") }
+            if (canonical == null) OutlinedButton(onClick = { vm.queueRemote(issue) }) { Text(strings.getString(R.string.ui_add_to_reading_queue)) }
+            if (canonical != null) OutlinedButton(onClick = { if (canonical.queued) vm.unqueueIssue(canonical) else vm.queueIssue(canonical) }) { Text(if (canonical.queued) strings.getString(R.string.ui_remove_from_reading_queue) else strings.getString(R.string.ui_add_to_reading_queue)) }
+            OutlinedButton(onClick = { vm.prepareReading(issue) { readingIssue = it } }) { Text(strings.getString(R.string.ui_log_reading_or_rereading)) }
+            AnalyticsCard(strings.getString(R.string.ui_rating)) { RatingPicker(canonical?.rating) { vm.rateRemote(issue, it) } }
+            Button(onClick = { if (targetSaga.isBlank()) choosingSaga = true else vm.addRemoteIssueToSaga(targetSaga, issue) }) { Text(strings.getString(R.string.ui_add_to_saga_97602)) }
         }
     }
 }
 
 @Composable internal fun SeriesV2Screen(vm: PanelViewModel, id: Int, targetSaga: String, onIssue: (Int) -> Unit, onSavedIssue: (String) -> Unit) {
-    val hasToken by vm.hasToken.collectAsStateWithLifecycle()
-    LaunchedEffect(id, hasToken) { if (hasToken) vm.openSeries(id) else vm.clearSeriesView(id) }
+    val strings = LocalContext.current.resources
+    LaunchedEffect(id) { vm.openSeries(id) }
     val remote by vm.selectedSeries.collectAsStateWithLifecycle()
     val remoteIssues by vm.seriesIssues.collectAsStateWithLifecycle()
     val hasNext by vm.issuesHasNext.collectAsStateWithLifecycle()
-    val busy by vm.busy.collectAsStateWithLifecycle()
+    val busy by vm.seriesBusy.collectAsStateWithLifecycle()
+    val failure by vm.seriesFailure.collectAsStateWithLifecycle()
     val all by vm.issues.collectAsStateWithLifecycle()
     val savedSeries by vm.savedSeries.collectAsStateWithLifecycle()
-    val saved = savedSeries.find { it.metronId == id }
-    val dto = remote?.takeIf { it.id == id } ?: saved?.let { SeriesDto(it.metronId, it.title, it.year, it.publisher?.let { name -> PublisherDto(name = name) }, it.issueCount, it.description) }
-    val localIssues = all.filter { it.metronSeriesId == id }
+    val saved = savedSeries.find { it.metronId == id } ?: savedSeries.singleOrNull { it.matchesCatalogId(id) }
+    val dto = remote?.takeIf { it.id == id } ?: saved?.let { CatalogSeries(it.metronId, it.title, it.year, it.publisher?.let { name -> CatalogPublisher(name = name) }, it.issueCount, it.description) }
+    val localIssues = all.filter { it.metronSeriesId == id || saved?.matchesCatalogId(it.metronSeriesId) == true }
     var choosingSaga by remember { mutableStateOf(false) }
     var membershipSaga by remember(id, targetSaga) { mutableStateOf(targetSaga.takeIf { it.isNotBlank() }) }
     if (choosingSaga) SagaPickerDialog(vm, { membershipSaga = it; choosingSaga = false }, { choosingSaga = false })
     val selectableIssues = (remoteIssues + localIssues.mapNotNull { item -> item.metronId?.let { externalId ->
-        IssueDto(id = externalId, series = IssueSeriesDto(id, item.series), number = item.number,
-            issue = item.title, image = item.image, desc = item.description)
+        CatalogIssue(id = externalId, series = CatalogIssueSeries(id, item.series), number = item.number,
+            issue = item.title, image = item.image, desc = item.description, links = item.catalogLinks())
     } }).distinctBy { it.id }
     if (membershipSaga != null && dto != null) SeriesMembershipDialog(vm, membershipSaga!!, dto, selectableIssues,
         onDismiss = { membershipSaga = null })
-    val title = dto?.series?.validTitle() ?: saved?.title.seriesLabel()
-    val cover = saved?.image ?: remoteIssues.firstOrNull()?.image
+    val title = dto?.series?.validTitle() ?: saved?.title.displaySeriesTitle(strings)
+    val cover = saved?.image ?: dto?.image ?: remoteIssues.firstOrNull()?.image
     val completed = localIssues.count { it.status == ReadingStatus.COMPLETED }
-    val seriesProgress = seriesReadingProgress(saved ?: SavedSeries(metronId = id, title = dto?.series ?: "Series", issueCount = dto?.issueCount), localIssues)
+    val seriesProgress = seriesReadingProgress(saved ?: SavedSeries(metronId = id, title = dto?.series ?: strings.getString(R.string.ui_series), issueCount = dto?.issueCount), localIssues)
     val total = dto?.issueCount
     val oldUnmapped = all.any { it.metronId != null && it.metronSeriesId == null }
-    val visibleRemote = remoteIssues.filter { remoteIssue -> localIssues.none { it.metronId == remoteIssue.id } }
+    val visibleRemote = remoteIssues.filter { remoteIssue -> localIssues.none { it.matchesCatalogId(remoteIssue.id) } }
     LazyColumn(
         Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(16.dp)
@@ -542,72 +617,74 @@ import com.lucafilippi.panelpath.data.*
                     if (cover != null) CoverArt(cover, title, Modifier.fillMaxWidth().height(164.dp),
                         androidx.compose.ui.layout.ContentScale.Fit)
                     Text(title, style = MaterialTheme.typography.headlineMedium)
-                    val metadata = listOfNotNull(dto?.publisher?.name, dto?.yearBegan?.let { "Started $it" },
+                    val metadata = listOfNotNull(dto?.publisher?.name, dto?.yearBegan?.let { strings.getString(R.string.ui_started, it) },
                         (dto?.volume ?: saved?.volume)?.let { "Vol. $it" }).joinToString(" · ")
                     if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.labelLarge, color = PanelPalette.muted)
+                    CatalogSourceLink(id, isSeries = true)
                     dto?.desc?.let { Text(it, maxLines = 4, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
         item {
-            AnalyticsCard("Reading progress") {
-                Text(if (total != null && total > 0 && !oldUnmapped) "$completed / $total issues completed · ${completed * 100 / total}%"
-                    else if (total != null) "$completed / $total known completed issues${if (oldUnmapped) " · some older records are not identified yet" else ""}"
-                    else "$completed issues completed · total unknown")
+            AnalyticsCard(strings.getString(R.string.ui_reading_progress)) {
+                Text(if (total != null && total > 0 && !oldUnmapped) strings.getString(R.string.ui_issues_completed, completed, total, completed * 100 / total)
+                    else if (total != null) strings.getString(R.string.ui_known_completed_issues, completed, total, if (oldUnmapped) strings.getString(R.string.ui_some_older_records_are_not_identified_yet) else "")
+                    else strings.getString(R.string.ui_issues_completed_total_unknown, completed))
                 if (total != null && total > 0 && !oldUnmapped) {
                     PanelProgress(completed.toFloat() / total, Modifier.fillMaxWidth())
                 }
                 seriesProgress.nextIssue?.let { next ->
-                    Button(onClick = { if (next.metronId != null) onIssue(next.metronId) else onSavedIssue(next.id) },
-                        colors = panelActionColors()) { Text("Continue · Issue #${next.number}") }
+                    Button(onClick = { onSavedIssue(next.id) },
+                        colors = panelActionColors()) { Text(strings.getString(R.string.ui_continue_issue, next.number)) }
                 }
             }
         }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (dto != null && saved?.inLibrary != true) Button(onClick = { vm.saveSeries(dto) }) { Text("Add Series to Library") }
-                if (saved?.inLibrary == true) OutlinedButton(onClick = { vm.removeSeries(saved) {} }) { Text("Remove Series", color = MaterialTheme.colorScheme.error) }
-                if (dto != null) Button(onClick = { choosingSaga = true }) { Text("Add to Saga") }
+                if (dto != null && saved?.inLibrary != true) Button(onClick = { vm.saveSeries(dto) }) { Text(strings.getString(R.string.ui_add_series_to_library)) }
+                if (saved?.inLibrary == true) OutlinedButton(onClick = { vm.removeSeries(saved) {} }) { Text(strings.getString(R.string.ui_remove_series), color = MaterialTheme.colorScheme.error) }
+                if (dto != null) Button(onClick = { choosingSaga = true }) { Text(strings.getString(R.string.ui_add_to_saga_97602)) }
             }
         }
-        item { SectionHeading("Issues") }
+        item { SectionHeading(strings.getString(R.string.ui_issues_30ce4)) }
         if (busy) item {
-            if (localIssues.isEmpty() && remoteIssues.isEmpty()) PanelLoading("Loading issues…")
+            if (localIssues.isEmpty() && remoteIssues.isEmpty()) PanelLoading(strings.getString(R.string.ui_loading_issues))
             else LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (!hasToken) item { PanelNotice("Online issue browsing is unavailable. Showing locally known issues.") }
+        if (failure != null) item { PanelNotice(failure.orEmpty()) }
         items(localIssues, key = { "local-${it.id}" }) { issue -> IssueCard(issue.title, issue.series, issue.number, issue.image, issue.status.label()) { onSavedIssue(issue.id) } }
-        items(visibleRemote, key = { "remote-${it.id}" }) { issue -> IssueCard(issue.officialTitle().issueLabel(), issue.series?.name.orEmpty(), issue.number.orEmpty(), issue.image, "Browse issue") { onIssue(issue.id) } }
-        if (hasNext) item { TextButton(onClick = vm::loadMoreIssues) { Text("Load more issues") } }
-        if (localIssues.isEmpty() && remoteIssues.isEmpty() && !busy) item { PanelNotice("No issues available yet.") }
+        items(visibleRemote, key = { "remote-${it.id}" }) { issue -> IssueCard(issue.officialTitle().displayIssueTitle(strings), issue.series?.name.orEmpty(), issue.number.orEmpty(), issue.image, strings.getString(R.string.ui_browse_issue)) { onIssue(issue.id) } }
+        if (hasNext) item { TextButton(onClick = vm::loadMoreIssues) { Text(strings.getString(R.string.ui_load_more_issues)) } }
+        if (localIssues.isEmpty() && remoteIssues.isEmpty() && !busy) item { PanelNotice(strings.getString(R.string.ui_no_issues_available_yet)) }
     }
 }
 
-@Composable private fun SeriesMembershipDialog(vm: PanelViewModel, sagaId: String, series: SeriesDto, loaded: List<IssueDto>, onDismiss: () -> Unit) {
+@Composable private fun SeriesMembershipDialog(vm: PanelViewModel, sagaId: String, series: CatalogSeries, loaded: List<CatalogIssue>, onDismiss: () -> Unit) {
+    val strings = LocalContext.current.resources
     var mode by remember(sagaId, series.id) { mutableStateOf(MembershipMode.ALL) }
     val selected = remember(sagaId, series.id) { mutableStateListOf<Int>() }
     var rangeStart by remember(sagaId, series.id) { mutableStateOf("") }
     var rangeEnd by remember(sagaId, series.id) { mutableStateOf("") }
     val progress by vm.importProgress.collectAsStateWithLifecycle()
-    AlertDialog(onDismissRequest = { if (progress == null) onDismiss() }, title = { Text("Add ${series.series ?: "series"} to Saga") }, text = {
+    AlertDialog(onDismissRequest = { if (progress == null) onDismiss() }, title = { Text(strings.getString(R.string.ui_add_to_saga, series.series ?: "series")) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(mode == MembershipMode.ALL, onClick = { mode = MembershipMode.ALL }); Text("All available issues") }
-            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(mode == MembershipMode.SELECTED, onClick = { mode = MembershipMode.SELECTED }); Text("Select specific issues") }
-            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(mode == MembershipMode.RANGE, onClick = { mode = MembershipMode.RANGE }); Text("Numeric issue range") }
+            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(mode == MembershipMode.ALL, onClick = { mode = MembershipMode.ALL }); Text(strings.getString(R.string.ui_all_available_issues)) }
+            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(mode == MembershipMode.SELECTED, onClick = { mode = MembershipMode.SELECTED }); Text(strings.getString(R.string.ui_select_specific_issues)) }
+            Row(verticalAlignment = Alignment.CenterVertically) { RadioButton(mode == MembershipMode.RANGE, onClick = { mode = MembershipMode.RANGE }); Text(strings.getString(R.string.ui_numeric_issue_range)) }
             if (mode == MembershipMode.SELECTED) {
-                Text("Load more pages on the series screen to select beyond this page.", style = MaterialTheme.typography.bodySmall)
+                Text(strings.getString(R.string.ui_load_more_pages_on_the_series_screen_to_select_beyond_this_p), style = MaterialTheme.typography.bodySmall)
                 Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                     loaded.forEach { issue -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(issue.id in selected, onCheckedChange = { checked -> if (checked) selected.add(issue.id) else selected.remove(issue.id) })
-                        Text(issue.officialTitle().issueLabel())
+                        Text(issue.officialTitle().displayIssueTitle(strings))
                     } }
                 }
             }
             if (mode == MembershipMode.RANGE) {
-                Text("Loads all series pages, then includes numeric issue numbers in the range.", style = MaterialTheme.typography.bodySmall)
+                Text(strings.getString(R.string.ui_loads_all_series_pages_then_includes_numeric_issue_numbers_i), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(rangeStart, { rangeStart = it }, label = { Text("From #") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
-                    OutlinedTextField(rangeEnd, { rangeEnd = it }, label = { Text("To #") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                    OutlinedTextField(rangeStart, { rangeStart = it }, label = { Text(strings.getString(R.string.ui_from)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                    OutlinedTextField(rangeEnd, { rangeEnd = it }, label = { Text(strings.getString(R.string.ui_to)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                 }
             }
             progress?.let { Text(it); LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -616,22 +693,23 @@ import com.lucafilippi.panelpath.data.*
         if (progress == null) TextButton(onClick = { vm.addSeriesToSaga(sagaId, series, mode,
             loaded.filter { it.id in selected }, rangeStart.toIntOrNull(), rangeEnd.toIntOrNull(), onDismiss) },
             enabled = mode == MembershipMode.ALL || (mode == MembershipMode.SELECTED && selected.isNotEmpty()) ||
-                (mode == MembershipMode.RANGE && rangeStart.toIntOrNull() != null && rangeEnd.toIntOrNull() != null && rangeStart.toInt() <= rangeEnd.toInt())) { Text("Save membership") }
-        else TextButton(onClick = vm::cancelImport) { Text("Cancel import") }
-    }, dismissButton = { if (progress == null) TextButton(onClick = onDismiss) { Text("Close") } })
+                (mode == MembershipMode.RANGE && rangeStart.toIntOrNull() != null && rangeEnd.toIntOrNull() != null && rangeStart.toInt() <= rangeEnd.toInt())) { Text(strings.getString(R.string.ui_save_membership)) }
+        else TextButton(onClick = vm::cancelImport) { Text(strings.getString(R.string.ui_cancel_import)) }
+    }, dismissButton = { if (progress == null) TextButton(onClick = onDismiss) { Text(strings.getString(R.string.ui_close)) } })
 }
 
 @Composable internal fun SagasScreen(vm: PanelViewModel, onCreate: () -> Unit, onSaga: (String) -> Unit, onSettings: () -> Unit) {
+    val strings = LocalContext.current.resources
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     val entries by vm.sagaEntries.collectAsStateWithLifecycle()
     val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
     val issues by vm.issues.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PanelHeader("My Sagas", "${sagas.size} sagas", onSettings)
+        PanelHeader(strings.getString(R.string.ui_my_sagas), strings.getString(R.string.ui_sagas_cc003, sagas.size), onSettings)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Button(onClick = onCreate, colors = panelActionColors()) { Text("+ New Saga") }
+            Button(onClick = onCreate, colors = panelActionColors()) { Text(strings.getString(R.string.ui_new_saga)) }
         }
-        if (sagas.isEmpty()) PanelNotice("Create a Saga to build your own reading journey.", Modifier.padding(top = 12.dp))
+        if (sagas.isEmpty()) PanelNotice(strings.getString(R.string.ui_create_a_saga_to_build_your_own_reading_journey), Modifier.padding(top = 12.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(top = 14.dp, bottom = 20.dp)) {
             items(sagas, key = { it.id }) { saga ->
                 val progress = sagaProgress(entries.filter { it.sagaId == saga.id }, tracked, issues)
@@ -646,16 +724,16 @@ import com.lucafilippi.panelpath.data.*
                             Column(Modifier.fillMaxWidth().background(PanelPalette.scrim, PanelShape.control).padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(saga.name, style = MaterialTheme.typography.headlineSmall, color = PanelPalette.ink)
-                                Text("${sagaEntries.count { it.type == SagaEntryType.SERIES }} series · ${sagaEntries.count { it.type == SagaEntryType.ISSUE }} individual issues", color = PanelPalette.muted)
+                                Text(strings.getString(R.string.ui_series_individual_issues, sagaEntries.count { it.type == SagaEntryType.SERIES }, sagaEntries.count { it.type == SagaEntryType.ISSUE }), color = PanelPalette.muted)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("${progress.percent}% completed", style = MaterialTheme.typography.labelLarge,
+                                    Text(strings.getString(R.string.ui_completed_68c27, progress.percent), style = MaterialTheme.typography.labelLarge,
                                         color = if (progress.percent == 100) PanelPalette.success else PanelPalette.ink)
-                                    Text("${progress.completed} of ${progress.total} read", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                                    Text(strings.getString(R.string.ui_of_read, progress.completed, progress.total), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                                 }
                                 PanelProgress(progress.percent / 100f, Modifier.fillMaxWidth())
                             }
                             if (saga == sagas.firstOrNull() && progress.nextIssueId != null) Button(onClick = { onSaga(saga.id) },
-                                colors = panelActionColors()) { Text("Continue Reading  ›") }
+                                colors = panelActionColors()) { Text(strings.getString(R.string.ui_continue_reading_a6378)) }
                         }
                     }
                 }
@@ -665,41 +743,43 @@ import com.lucafilippi.panelpath.data.*
 }
 
 @Composable internal fun SagaEditScreen(vm: PanelViewModel, sagaId: String?, onBack: () -> Unit, onSaved: (String) -> Unit) {
+    val strings = LocalContext.current.resources
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     val saga = sagas.find { it.id == sagaId }
     var name by remember(sagaId, saga?.name) { mutableStateOf(saga?.name.orEmpty()) }
     var description by remember(sagaId, saga?.description) { mutableStateOf(saga?.description.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete && saga != null) AlertDialog(onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete Saga?") }, text = { Text("Library entries, reading history, and ratings will stay intact.") },
-        confirmButton = { TextButton(onClick = { vm.deleteSaga(saga, onBack); confirmDelete = false }) { Text("Delete Saga") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
+        title = { Text(strings.getString(R.string.ui_delete_saga)) }, text = { Text(strings.getString(R.string.ui_library_entries_reading_history_and_ratings_will_stay_intact)) },
+        confirmButton = { TextButton(onClick = { vm.deleteSaga(saga, onBack); confirmDelete = false }) { Text(strings.getString(R.string.ui_delete_saga_e73d1)) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(strings.getString(R.string.ui_cancel)) } })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (sagaId == null) "Create Saga" else "Edit Saga", style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(name, { name = it }, label = { Text("Saga name *") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
-        Button(onClick = { if (saga == null) vm.createSaga(name, description, onSaved) else vm.renameSaga(saga, name, description) { onSaved(saga.id) } }, enabled = name.isNotBlank()) { Text("Save Saga") }
-        if (saga != null) TextButton(onClick = { confirmDelete = true }) { Text("Delete Saga") }
+        Text(if (sagaId == null) strings.getString(R.string.ui_create_saga) else strings.getString(R.string.ui_edit_saga), style = MaterialTheme.typography.headlineMedium)
+        OutlinedTextField(name, { name = it }, label = { Text(strings.getString(R.string.ui_saga_name)) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(description, { description = it }, label = { Text(strings.getString(R.string.ui_description)) }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+        Button(onClick = { if (saga == null) vm.createSaga(name, description, onSaved) else vm.renameSaga(saga, name, description) { onSaved(saga.id) } }, enabled = name.isNotBlank()) { Text(strings.getString(R.string.ui_save_saga)) }
+        if (saga != null) TextButton(onClick = { confirmDelete = true }) { Text(strings.getString(R.string.ui_delete_saga_e73d1)) }
     }
 }
 
 @Composable internal fun SagaAddScreen(vm: PanelViewModel, sagaId: String, onSearch: () -> Unit, onSeries: (Int) -> Unit, onDone: () -> Unit) {
+    val strings = LocalContext.current.resources
     val series by vm.savedSeries.collectAsStateWithLifecycle()
     val issues by vm.issues.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Add Content", style = MaterialTheme.typography.headlineMedium)
-        Button(onClick = onSearch) { Text("Search Metron") }
-        Text("Saved content", style = MaterialTheme.typography.titleLarge)
-        if (series.none { it.inLibrary } && issues.none { it.inLibrary }) Text("Your library is empty. Search Metron or add a comic manually.")
+        Text(strings.getString(R.string.ui_add_content), style = MaterialTheme.typography.headlineMedium)
+        Button(onClick = onSearch) { Text(strings.getString(R.string.ui_search_metron)) }
+        Text(strings.getString(R.string.ui_saved_content), style = MaterialTheme.typography.titleLarge)
+        if (series.none { it.inLibrary } && issues.none { it.inLibrary }) Text(strings.getString(R.string.ui_your_library_is_empty_search_metron_or_add_a_comic_manually))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(series.filter { it.inLibrary }, key = { "series-${it.id}" }) { item ->
-                IssueCard(item.title, item.publisher.orEmpty(), item.year?.toString().orEmpty(), item.image, "Choose series issues") { onSeries(item.metronId) }
+                IssueCard(item.title, item.publisher.orEmpty(), item.year?.toString().orEmpty(), item.image, strings.getString(R.string.ui_choose_series_issues)) { onSeries(item.metronId) }
             }
             items(issues.filter { it.inLibrary }, key = { "issue-${it.id}" }) { item ->
                 Card(shape = PanelShape.control) {
                     Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(item.title, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { vm.addIssueToSaga(sagaId, item, onDone) }) { Text("Add") }
+                        TextButton(onClick = { vm.addIssueToSaga(sagaId, item, onDone) }) { Text(strings.getString(R.string.ui_add)) }
                     }
                 }
             }
@@ -711,6 +791,7 @@ import com.lucafilippi.panelpath.data.*
     vm: PanelViewModel, sagaId: String, onAdd: () -> Unit, onEdit: () -> Unit,
     onIssue: (String) -> Unit, onSeries: (Int) -> Unit
 ) {
+    val strings = LocalContext.current.resources
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     val allEntries by vm.sagaEntries.collectAsStateWithLifecycle()
     val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
@@ -721,23 +802,23 @@ import com.lucafilippi.panelpath.data.*
     val entries = allEntries.filter { it.sagaId == sagaId }.sortedBy { it.position }
     val progress = sagaProgress(entries, tracked, issues)
     val expanded = remember(sagaId) { mutableStateMapOf<String, Boolean>() }
-    if (saga == null) { Text("Loading Saga…"); return }
+    if (saga == null) { Text(strings.getString(R.string.ui_loading_saga)); return }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        saga.cover?.let { AsyncImage(it, "Saga cover", Modifier.height(140.dp).fillMaxWidth()) }
+        saga.cover?.let { AsyncImage(it, strings.getString(R.string.ui_saga_cover), Modifier.height(140.dp).fillMaxWidth()) }
         Text(saga.name, style = MaterialTheme.typography.headlineMedium)
         if (saga.description.isNotBlank()) Text(saga.description)
-        Text("Reading progress: ${progress.percent}% · ${progress.completed}/${progress.total} issues")
+        Text(strings.getString(R.string.ui_reading_progress_issues, progress.percent, progress.completed, progress.total))
         LinearProgressIndicator(progress = { progress.percent / 100f }, modifier = Modifier.fillMaxWidth())
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onAdd) { Text("Add Content") }
-            OutlinedButton(onClick = onEdit) { Text("Edit Saga") }
+            Button(onClick = onAdd) { Text(strings.getString(R.string.ui_add_content)) }
+            OutlinedButton(onClick = onEdit) { Text(strings.getString(R.string.ui_edit_saga)) }
         }
-        if (progress.total == 0) Text("No tracked issues yet. Add a series or issue to begin.")
+        if (progress.total == 0) Text(strings.getString(R.string.ui_no_tracked_issues_yet_add_a_series_or_issue_to_begin))
         progress.nextIssueId?.let { id ->
             val next = issues.find { it.id == id }
-            TextButton(onClick = { onIssue(id) }) { Text("Continue: ${next?.title ?: "next issue"}") }
+            TextButton(onClick = { onIssue(id) }) { Text(strings.getString(R.string.ui_continue, next?.title ?: strings.getString(R.string.ui_next_issue))) }
         }
-        Text("Reading List", style = MaterialTheme.typography.titleLarge)
+        Text(strings.getString(R.string.ui_reading_list), style = MaterialTheme.typography.titleLarge)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
             items(entries, key = { it.id }) { entry ->
                 val item = entry.issueId?.let { id -> issues.find { it.id == id } }
@@ -745,35 +826,35 @@ import com.lucafilippi.panelpath.data.*
                 val members = tracked.filter { it.entryId == entry.id }.sortedBy { it.position }
                 val memberIssues = members.mapNotNull { member -> issues.find { it.id == member.issueId } }
                 val status = if (entry.type == SagaEntryType.ISSUE) item?.status?.label().orEmpty()
-                    else if (members.isEmpty()) "No issues selected"
-                    else if (memberIssues.size == members.size && memberIssues.all { it.status == ReadingStatus.COMPLETED }) "Completed"
-                    else if (memberIssues.any { it.status != ReadingStatus.WANT_TO_READ }) "In Progress" else "Not Started"
+                    else if (members.isEmpty()) strings.getString(R.string.ui_no_issues_selected_644e2)
+                    else if (memberIssues.size == members.size && memberIssues.all { it.status == ReadingStatus.COMPLETED }) strings.getString(R.string.ui_completed)
+                    else if (memberIssues.any { it.status != ReadingStatus.WANT_TO_READ }) strings.getString(R.string.ui_in_progress) else strings.getString(R.string.ui_not_started)
                 Card(shape = PanelShape.card) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("${entry.position + 1}. ${parent?.title ?: item?.title ?: "Unavailable entry"}", style = MaterialTheme.typography.titleMedium)
+                        Text("${entry.position + 1}. ${parent?.title ?: item?.title ?: strings.getString(R.string.ui_unavailable_entry)}", style = MaterialTheme.typography.titleMedium)
                         Text(status, color = MaterialTheme.colorScheme.primary)
                         Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(onClick = { vm.moveSagaEntry(entry, -1) }, enabled = entry.position > 0) { Text("↑ Move") }
-                            TextButton(onClick = { vm.moveSagaEntry(entry, 1) }, enabled = entry.position < entries.lastIndex) { Text("↓ Move") }
-                            TextButton(onClick = { vm.removeSagaEntry(entry) }) { Text("Remove") }
+                            TextButton(onClick = { vm.moveSagaEntry(entry, -1) }, enabled = entry.position > 0) { Text(strings.getString(R.string.ui_move)) }
+                            TextButton(onClick = { vm.moveSagaEntry(entry, 1) }, enabled = entry.position < entries.lastIndex) { Text(strings.getString(R.string.ui_move_99bf0)) }
+                            TextButton(onClick = { vm.removeSagaEntry(entry) }) { Text(strings.getString(R.string.ui_remove)) }
                         }
                         val cover = parent?.image ?: item?.image
-                        if (cover != null) TextButton(onClick = { vm.setSagaCover(saga, cover) }) { Text("Use as Saga cover") }
+                        if (cover != null) TextButton(onClick = { vm.setSagaCover(saga, cover) }) { Text(strings.getString(R.string.ui_use_as_saga_cover_995c9)) }
                         if (entry.type == SagaEntryType.ISSUE && item != null) {
-                            TextButton(onClick = { onIssue(item.id) }) { Text("Open issue") }
-                            if (item.status != ReadingStatus.COMPLETED) TextButton(onClick = { vm.setStatus(item, ReadingStatus.COMPLETED) }) { Text("Mark Completed") }
+                            TextButton(onClick = { onIssue(item.id) }) { Text(strings.getString(R.string.ui_open_issue)) }
+                            if (item.status != ReadingStatus.COMPLETED) TextButton(onClick = { vm.setStatus(item, ReadingStatus.COMPLETED) }) { Text(strings.getString(R.string.ui_mark_completed)) }
                         }
                         if (entry.type == SagaEntryType.SERIES) {
-                            parent?.let { TextButton(onClick = { onSeries(it.metronId) }) { Text("Edit selected issues") } }
-                            TextButton(onClick = { expanded[entry.id] = expanded[entry.id] != true }) { Text(if (expanded[entry.id] == true) "Collapse issues" else "Expand ${members.size} issues") }
+                            parent?.let { TextButton(onClick = { onSeries(it.metronId) }) { Text(strings.getString(R.string.ui_edit_selected_issues_238b1)) } }
+                            TextButton(onClick = { expanded[entry.id] = expanded[entry.id] != true }) { Text(if (expanded[entry.id] == true) strings.getString(R.string.ui_collapse_issues) else strings.getString(R.string.ui_expand_issues_61c9f, members.size)) }
                             if (expanded[entry.id] == true) members.forEachIndexed { index, member ->
                                 val issue = issues.find { it.id == member.issueId }
                                 if (issue != null) Column(Modifier.padding(start = 12.dp)) {
                                     Text(issue.title)
                                     Text(issue.status.label(), color = MaterialTheme.colorScheme.primary)
                                     Row(Modifier.horizontalScroll(rememberScrollState())) {
-                                        TextButton(onClick = { onIssue(issue.id) }) { Text("Open") }
-                                        if (issue.status != ReadingStatus.COMPLETED) TextButton(onClick = { vm.setStatus(issue, ReadingStatus.COMPLETED) }) { Text("Complete") }
+                                        TextButton(onClick = { onIssue(issue.id) }) { Text(strings.getString(R.string.ui_open)) }
+                                        if (issue.status != ReadingStatus.COMPLETED) TextButton(onClick = { vm.setStatus(issue, ReadingStatus.COMPLETED) }) { Text(strings.getString(R.string.ui_complete)) }
                                         TextButton(onClick = { vm.moveTracked(member, -1) }, enabled = index > 0) { Text("↑") }
                                         TextButton(onClick = { vm.moveTracked(member, 1) }, enabled = index < members.lastIndex) { Text("↓") }
                                     }
@@ -784,5 +865,22 @@ import com.lucafilippi.panelpath.data.*
                 }
             }
         }
+    }
+}
+
+@Composable private fun CatalogSourceLink(key: Int, isSeries: Boolean, showLabel: Boolean = true) {
+    val provider = ComicProvider.fromKey(key) ?: return
+    val uri = LocalUriHandler.current
+    val id = provider.externalId(key)
+    val address = when (provider) {
+        ComicProvider.METRON -> provider.website()
+        ComicProvider.GCD -> "https://www.comics.org/${if (isSeries) "series" else "issue"}/$id/"
+        ComicProvider.COMIC_VINE -> if (isSeries) "https://comicvine.gamespot.com/volume/4050-$id/"
+            else "https://comicvine.gamespot.com/issue/4000-$id/"
+    }
+    if (showLabel) Text(stringResource(R.string.provider_source, provider.label), color = PanelPalette.muted,
+        style = MaterialTheme.typography.bodySmall)
+    TextButton(onClick = { uri.openUri(address) }) {
+        Text(stringResource(if (provider == ComicProvider.METRON) R.string.provider_site else R.string.provider_record_link))
     }
 }

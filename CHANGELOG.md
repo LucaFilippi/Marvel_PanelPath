@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.1-beta — Multi-API Update
+
+- Added guest and authenticated access to the Grand Comics Database, plus Comic Vine as an alternative.
+- Added provider selection, attribution, connection tests, setup guides, and configurable search priority and fallback.
+- Added Metron username and password setup while preserving previously saved bearer tokens.
+- Added paginated catalog results, short-lived caching, and request limits per provider.
+- Preserved local collections and reading data through Room migration 5 → 6. JSON backups now include catalog identifiers and support imports of the previous format.
+
+## 1.0.0-beta — First Public Beta
+
+- Added English (United States) and Brazilian Portuguese, with language confirmation on first launch and a language selector in Settings.
+- Added an eight-step guided tutorial through the app's main screens, with back, skip, and restart controls.
+- Updated the launcher icon, Android splash screen, and welcome screens with the new PanelPath artwork.
+- Added the public beta label in About. The application ID and Room schema remain compatible with the previous release.
+
 ## 0.6.0 — The Visual Update
 
 - Redesigned Reading Analytics and the collection dashboard with editorial KPI cards, clearer charts, and a visual collection progress meter.

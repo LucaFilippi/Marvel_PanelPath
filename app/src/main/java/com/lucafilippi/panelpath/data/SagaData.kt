@@ -17,7 +17,11 @@ data class SavedSeries(
     val savedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "1") val inLibrary: Boolean = true,
     @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
-    val volume: Int? = null
+    val volume: Int? = null,
+    val linkedMetronId: Int? = null,
+    val gcdId: Int? = null,
+    val comicVineId: Int? = null,
+    val source: String? = null
 )
 
 @Entity(tableName = "sagas")
@@ -62,6 +66,8 @@ data class SagaTrackedIssue(
     @Query("SELECT * FROM sagas ORDER BY updatedAt DESC") fun observeSagas(): Flow<List<Saga>>
     @Query("SELECT * FROM saga_entries ORDER BY position ASC") fun observeEntries(): Flow<List<SagaEntry>>
     @Query("SELECT * FROM saga_tracked_issues ORDER BY position ASC") fun observeTracked(): Flow<List<SagaTrackedIssue>>
+    @Query("SELECT * FROM saved_series WHERE metronId IN (:keys) OR linkedMetronId = :metron OR gcdId = :gcd OR comicVineId = :comicVine")
+    suspend fun seriesByCatalogLinks(keys: List<Int>, metron: Int?, gcd: Int?, comicVine: Int?): List<SavedSeries>
     @Query("SELECT * FROM saved_series WHERE metronId = :metronId LIMIT 1") suspend fun seriesByMetronId(metronId: Int): SavedSeries?
     @Query("SELECT * FROM saved_series WHERE id = :id LIMIT 1") suspend fun seriesById(id: String): SavedSeries?
     @Query("SELECT * FROM sagas WHERE id = :id LIMIT 1") suspend fun sagaById(id: String): Saga?

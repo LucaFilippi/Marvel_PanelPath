@@ -10,25 +10,51 @@ class SagaRepository(private val db: PanelDatabase) {
     val entries = dao.observeEntries()
     val tracked = dao.observeTracked()
 
-    suspend fun saveSeries(dto: SeriesDto, cover: String? = null): SavedSeries = db.withTransaction {
-        val existing = dao.seriesByMetronId(dto.id)
-        if (existing != null) {
-            val updated = existing.withMetadata(dto).copy(inLibrary = true, image = existing.image ?: cover,
-                description = existing.description ?: dto.desc, issueCount = dto.issueCount ?: existing.issueCount)
-            dao.updateSeries(updated); updated
-        } else {
-            val series = dto.toSavedSeries(cover, true)
-            dao.insertSeries(series); series
-        }
+    suspend fun saveSeries(dto: CatalogSeries, cover: String? = null): SavedSeries =
+        db.withTransaction { persistSeries(dto, cover, inLibrary = true) }
+
+    suspend fun ensureSeries(dto: CatalogSeries, cover: String? = null): SavedSeries =
+        db.withTransaction { persistSeries(dto, cover, inLibrary = false) }
+
+    private suspend fun persistSeries(dto: CatalogSeries, cover: String?, inLibrary: Boolean): SavedSeries {
+        val links = dto.links.withKey(dto.id)
+        val matches = findSeries(links)
+        val existing = matches.firstOrNull { it.metronId == dto.id }
+            ?: matches.singleOrNull()?.takeIf { it.catalogLinks().compatible(links) }
+        if (existing != null) return updateSeries(existing, dto, cover, inLibrary, matches.size == 1)
+        val inserted = dto.toSavedSeries(cover, inLibrary)
+            .addCatalogLinks(if (matches.isEmpty()) links else CatalogLinks().withKey(dto.id))
+        dao.insertSeries(inserted)
+        return inserted
     }
 
-    suspend fun ensureSeries(dto: SeriesDto, cover: String? = null): SavedSeries = db.withTransaction {
-        dao.seriesByMetronId(dto.id)?.withMetadata(dto)?.also { dao.updateSeries(it) } ?: dto.toSavedSeries(cover, false).also { dao.insertSeries(it) }
+    private suspend fun findSeries(links: CatalogLinks): List<SavedSeries> {
+        val keys = links.keys()
+        return dao.seriesByCatalogLinks(keys, links.metron, links.gcd, links.comicVine)
+            .filter { saved -> saved.catalogLinks().keys().any(keys::contains) }
+    }
+
+    private suspend fun updateSeries(existing: SavedSeries, dto: CatalogSeries, cover: String?,
+        inLibrary: Boolean, canLink: Boolean): SavedSeries {
+        val links = dto.links.withKey(dto.id)
+        val sameOrigin = existing.metronId == dto.id
+        val enriched = if (sameOrigin) existing.withMetadata(dto) else existing
+        val safeLinks = if (canLink && existing.catalogLinks().compatible(links)) links else CatalogLinks()
+        val updated = enriched.addCatalogLinks(safeLinks).copy(
+            inLibrary = existing.inLibrary || inLibrary,
+            image = existing.image ?: if (sameOrigin) dto.image ?: cover else null
+        )
+        dao.updateSeries(updated)
+        return updated
     }
 
     suspend fun removeSeries(series: SavedSeries) = dao.updateSeries(series.copy(inLibrary = false))
-    suspend fun fillSeriesMetadata(dto: SeriesDto) = db.withTransaction {
-        dao.seriesByMetronId(dto.id)?.let { dao.updateSeries(it.withMetadata(dto)) }
+    suspend fun fillSeriesMetadata(dto: CatalogSeries) = db.withTransaction {
+        val links = dto.links.withKey(dto.id)
+        val matches = findSeries(links)
+        val existing = matches.firstOrNull { it.metronId == dto.id }
+            ?: matches.singleOrNull()?.takeIf { it.catalogLinks().compatible(links) }
+        if (existing != null) updateSeries(existing, dto, null, inLibrary = false, canLink = matches.size == 1)
     }
     suspend fun fillSeriesCover(metronId: Int, image: String?) = dao.fillSeriesCover(metronId, image)
     suspend fun createSaga(name: String, description: String): Saga {
@@ -57,13 +83,13 @@ class SagaRepository(private val db: PanelDatabase) {
         true
     }
 
-    suspend fun addRemoteIssue(sagaId: String, dto: IssueDto): Boolean {
+    suspend fun addRemoteIssue(sagaId: String, dto: CatalogIssue): Boolean {
         val issue = library.ensureRemote(dto)
         return addIssue(sagaId, issue)
     }
 
-    suspend fun addSeries(sagaId: String, dto: SeriesDto, selectedIssues: List<IssueDto>): SagaEntry = db.withTransaction {
-        val series = dao.seriesByMetronId(dto.id) ?: dto.toSavedSeries(selectedIssues.firstOrNull()?.image, false).also { dao.insertSeries(it) }
+    suspend fun addSeries(sagaId: String, dto: CatalogSeries, selectedIssues: List<CatalogIssue>): SagaEntry = db.withTransaction {
+        val series = persistSeries(dto, selectedIssues.firstOrNull()?.image, inLibrary = false)
         val entries = dao.entriesFor(sagaId)
         val entry = entries.firstOrNull { it.seriesId == series.id } ?: SagaEntry(sagaId = sagaId,
             type = SagaEntryType.SERIES, seriesId = series.id, position = entries.size).also { dao.insertEntry(it) }
@@ -76,7 +102,7 @@ class SagaRepository(private val db: PanelDatabase) {
         entry
     }
 
-    suspend fun updateSeriesMembership(entry: SagaEntry, selectedIssues: List<IssueDto>) = db.withTransaction {
+    suspend fun updateSeriesMembership(entry: SagaEntry, selectedIssues: List<CatalogIssue>) = db.withTransaction {
         require(entry.type == SagaEntryType.SERIES)
         dao.clearTracked(entry.id)
         selectedIssues.distinctBy { it.id }.forEachIndexed { index, remote ->
@@ -119,7 +145,7 @@ class SagaRepository(private val db: PanelDatabase) {
     }
 }
 
-private fun SeriesDto.toSavedSeries(cover: String?, inLibrary: Boolean) = SavedSeries(
+private fun CatalogSeries.toSavedSeries(cover: String?, inLibrary: Boolean) = SavedSeries(
     metronId = id, title = series.validTitle().orEmpty(), publisher = publisher?.name,
-    year = yearBegan, image = cover, description = desc, issueCount = issueCount, inLibrary = inLibrary, volume = volume
+    year = yearBegan, image = image ?: cover, description = desc, issueCount = issueCount, inLibrary = inLibrary, volume = volume
 )

@@ -27,7 +27,7 @@ data class ReadingSnapshot(
 
 fun seriesRatings(issues: List<SavedIssue>, series: List<SavedSeries>): List<SeriesRating> {
     val saved = series.associateBy { it.metronId }
-    return issues.distinctBy { it.id }.groupBy { issue ->
+    return issues.distinctBy { it.id }.withCanonicalSeries(series).groupBy { issue ->
         issue.metronSeriesId?.let { "metron:$it" }
             ?: "manual:${issue.series.ifBlank { issue.title }.trim().lowercase()}:${issue.year ?: "unknown"}"
     }.map { (key, members) ->

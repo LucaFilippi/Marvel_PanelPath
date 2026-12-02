@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,10 +30,11 @@ import java.time.*
 import java.time.temporal.ChronoUnit
 
 @Composable internal fun DashboardScreen(vm: PanelViewModel, onSeries: (Int) -> Unit, onIssue: (String) -> Unit, onSettings: () -> Unit) {
+    val strings = LocalContext.current.resources
     var ratings by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            listOf("Leituras", "Coleção").forEachIndexed { index, label ->
+            listOf(strings.getString(R.string.ui_reading), strings.getString(R.string.ui_collection)).forEachIndexed { index, label ->
                 SegmentedButton(
                     selected = ratings == (index == 1),
                     onClick = { ratings = index == 1 },
@@ -47,6 +49,7 @@ import java.time.temporal.ChronoUnit
 }
 
 @Composable internal fun ReadingAnalyticsScreen(vm: PanelViewModel, onIssue: (String) -> Unit, onSettings: () -> Unit, initialTab: Int = 0) {
+    val strings = LocalContext.current.resources
     val issues by vm.issues.collectAsStateWithLifecycle()
     val events by vm.readingEvents.collectAsStateWithLifecycle()
     val goals by vm.readingGoals.collectAsStateWithLifecycle()
@@ -69,7 +72,10 @@ import java.time.temporal.ChronoUnit
     var oldestFirst by rememberSaveable { mutableStateOf(false) }
     val catalogIssues = remember(issues, series) {
         val parents = series.associateBy { it.metronId }
-        issues.map { issue -> val parent = parents[issue.metronSeriesId]; issue.copy(publisher = issue.publisher ?: parent?.publisher, series = issue.series.ifBlank { parent?.title.orEmpty() }) }
+        issues.withCanonicalSeries(series).map { issue ->
+            val parent = parents[issue.metronSeriesId]
+            issue.copy(publisher = issue.publisher ?: parent?.publisher, series = issue.series.ifBlank { parent?.title.orEmpty() })
+        }
     }
     val byId = remember(catalogIssues) { catalogIssues.associateBy { it.id } }
     val sagaIssueIds = remember(sagaId, entries, tracked) { sagaId?.let { id -> sagaOrderedIssueIds(entries.filter { it.sagaId == id }, tracked).toSet() } }
@@ -88,13 +94,13 @@ import java.time.temporal.ChronoUnit
     if (addReading) ReadingEventEditor(vm, issues, events, onDismiss = { addReading = false })
     detailWindow?.let { detail ->
         val matches = data.events.filter { it.date()?.let { date -> date in detail } == true }
-        AlertDialog(onDismissRequest = { detailWindow = null }, title = { Text("${detail.start} — ${detail.end}") },
-            text = { Column { Text("${matches.size} leituras · ${matches.map { it.issueId }.toSet().size} quadrinhos únicos")
+        AlertDialog(onDismissRequest = { detailWindow = null }, title = { Text("${detail.start.displayDate(strings)} — ${detail.end.displayDate(strings)}") },
+            text = { Column { Text(strings.getString(R.string.ui_readings_distinct_comics, matches.size, matches.map { it.issueId }.toSet().size))
                 ReadingEventList(vm, matches, byId, onIssue) } },
-            confirmButton = { TextButton(onClick = { detailWindow = null }) { Text("Fechar") } })
+            confirmButton = { TextButton(onClick = { detailWindow = null }) { Text(strings.getString(R.string.ui_close)) } })
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PanelHeader("Reading Analytics", "", onSettings)
+        PanelHeader(strings.getString(R.string.ui_reading_analytics), "", onSettings)
         ReadingTabs(tab) { tab = it }
         var filters by rememberSaveable { mutableStateOf(false) }
         val listState = rememberLazyListState()
@@ -105,63 +111,63 @@ import java.time.temporal.ChronoUnit
                     filters = !filters
                     if (filters) scope.launch { listState.scrollToItem(0) }
                 },
-                label = { Text("Filtros · ${ReadingRange.valueOf(range).label}") },
+                label = { Text(strings.getString(R.string.ui_filters, ReadingRange.valueOf(range).displayName(strings))) },
                 leadingIcon = { Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
             Button(onClick = { addReading = true }, colors = panelActionColors()) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Registrar leitura")
+                Text(strings.getString(R.string.ui_log_reading))
             }
         }
         LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
             if (filters) item(key = "filters") {
-                AnalyticsCard("Filtros de leitura") {
-                    AnalyticsChoice("Período", range, ReadingRange.values().map { it.name }, { ReadingRange.valueOf(it).label }) { range = it }
+                AnalyticsCard(strings.getString(R.string.ui_reading_filters)) {
+                    AnalyticsChoice(strings.getString(R.string.ui_period), range, ReadingRange.values().map { it.name }, { ReadingRange.valueOf(it).displayName(strings) }) { range = it }
                     if (range == ReadingRange.CUSTOM.name) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            OutlinedTextField(startText, { startText = it }, label = { Text("Início") }, placeholder = { Text("AAAA-MM-DD") }, modifier = Modifier.widthIn(max = 154.dp), isError = custom == null, singleLine = true)
-                            OutlinedTextField(endText, { endText = it }, label = { Text("Fim") }, placeholder = { Text("AAAA-MM-DD") }, modifier = Modifier.widthIn(max = 154.dp), isError = custom == null, singleLine = true)
+                            OutlinedTextField(startText, { startText = it }, label = { Text(strings.getString(R.string.ui_start)) }, placeholder = { Text(strings.getString(R.string.ui_yyyy_mm_dd)) }, modifier = Modifier.widthIn(max = 154.dp), isError = custom == null, singleLine = true)
+                            OutlinedTextField(endText, { endText = it }, label = { Text(strings.getString(R.string.ui_end)) }, placeholder = { Text(strings.getString(R.string.ui_yyyy_mm_dd)) }, modifier = Modifier.widthIn(max = 154.dp), isError = custom == null, singleLine = true)
                         }
                     }
-                    AnalyticsChoice("Série", seriesKey, listOf(null) + seriesOptions.map { it.first }, { key -> seriesOptions.find { it.first == key }?.second ?: "Todas" }) { seriesKey = it }
-                    AnalyticsChoice("Saga", sagaId, listOf(null) + sagas.map { it.id }, { id -> sagas.find { it.id == id }?.name ?: "Todas" }) { sagaId = it }
-                    AnalyticsChoice("Editora", publisher, listOf(null) + catalogIssues.mapNotNull { it.publisher }.distinct().sorted(), { it ?: "Todas" }) { publisher = it }
-                    AnalyticsChoice("Tipo", reread, listOf(null, false, true), { if (it == null) "Todas" else if (it) "Releituras" else "Primeiras leituras" }) { reread = it }
-                    TextButton(onClick = { range = ReadingRange.ALL.name; seriesKey = null; sagaId = null; publisher = null; reread = null }) { Text("Limpar filtros") }
+                    AnalyticsChoice(strings.getString(R.string.ui_series_74f19), seriesKey, listOf(null) + seriesOptions.map { it.first }, { key -> seriesOptions.find { it.first == key }?.second ?: strings.getString(R.string.ui_all_8a3c3) }) { seriesKey = it }
+                    AnalyticsChoice(strings.getString(R.string.ui_saga), sagaId, listOf(null) + sagas.map { it.id }, { id -> sagas.find { it.id == id }?.name ?: strings.getString(R.string.ui_all_8a3c3) }) { sagaId = it }
+                    AnalyticsChoice(strings.getString(R.string.ui_publisher_a0be5), publisher, listOf(null) + catalogIssues.mapNotNull { it.publisher }.distinct().sorted(), { it ?: strings.getString(R.string.ui_all_8a3c3) }) { publisher = it }
+                    AnalyticsChoice(strings.getString(R.string.ui_type), reread, listOf(null, false, true), { if (it == null) strings.getString(R.string.ui_all_8a3c3) else if (it) strings.getString(R.string.ui_rereads) else strings.getString(R.string.ui_first_reads) }) { reread = it }
+                    TextButton(onClick = { range = ReadingRange.ALL.name; seriesKey = null; sagaId = null; publisher = null; reread = null }) { Text(strings.getString(R.string.ui_clear_filters)) }
                 }
             }
             if (invalidCustom) {
                 item {
-                    Text("Intervalo inválido. Use datas completas, em ordem e sem dias futuros.",
+                    Text(strings.getString(R.string.ui_invalid_range_enter_full_dates_in_order_up_to_today),
                         color = MaterialTheme.colorScheme.error)
                 }
                 return@LazyColumn
             }
             item(key = "summary") {
-                if (tab == 0) FeaturedMetric("Total no filtro", data.total.toString(), "${window.start} — ${window.end}")
-                else Text("${window.start} — ${window.end} · ${data.total} leituras", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+                if (tab == 0) FeaturedMetric(strings.getString(R.string.ui_total_in_this_filter), data.total.toString(), "${window.start.displayDate(strings)} — ${window.end.displayDate(strings)}")
+                else Text(strings.getString(R.string.ui_readings_7c2e4, window.start.displayDate(strings), window.end.displayDate(strings), data.total), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
             }
-            if (data.total == 0) item { AnalyticsCard("Seu ritmo começa com uma leitura") { Text("Nenhum registro corresponde aos filtros. Registre uma leitura ou ajuste o período.") } }
-            if (data.unknownDates > 0) item { Text("${data.unknownDates} registros sem dia exato contam no total, mas não em médias, gráficos diários ou sequências. Complete as datas em Activity.", color = PanelPalette.muted) }
+            if (data.total == 0) item { AnalyticsCard(strings.getString(R.string.ui_start_with_one_reading)) { Text(strings.getString(R.string.ui_no_entries_match_these_filters_log_a_reading_or_adjust_the_p)) } }
+            if (data.unknownDates > 0) item { Text(strings.getString(R.string.ui_entries_with_no_exact_date_count_toward_the_total_only_add_d, data.unknownDates), color = PanelPalette.muted) }
             when (tab) {
                 0 -> {
                     item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionHeading("Indicadores")
+                        SectionHeading(strings.getString(R.string.ui_metrics))
                         val week = ReadingWindow(weekStart(today), today)
                         AnalyticsMetrics(listOf(
-                            "Hoje" to data.countIn(ReadingWindow(today, today)).toString(), "Ontem" to data.countIn(ReadingWindow(today.minusDays(1), today.minusDays(1))).toString(),
-                            "Nesta semana" to data.countIn(week).toString(), "Neste mês" to data.countIn(ReadingWindow(today.withDayOfMonth(1), today)).toString(),
-                            "Neste ano" to data.countIn(ReadingWindow(today.withDayOfYear(1), today)).toString(),
-                            "Quadrinhos únicos" to data.unique.toString(), "Média diária" to data.dailyAverage.display(),
-                            "Média semanal¹" to data.weeklyAverage.display(), "Média mensal¹" to data.monthlyAverage.display(),
-                            "Dias ativos" to data.activeDays.toString(), "Dias sem leitura" to data.inactiveDays.toString(),
-                            "Recorde diário" to (data.daily.maxOfOrNull { it.value } ?: 0.0).display(),
-                            "Recorde semanal" to (data.weekly.maxOfOrNull { it.value } ?: 0.0).display(),
-                            "Recorde mensal" to (data.monthly.maxOfOrNull { it.value } ?: 0.0).display(),
-                            "Crescimento vs. anterior" to (data.comparison.percent?.let { "${it.display()}%" } ?: "Sem base anterior")))
-                        Text("¹ Médias normalizadas: diária × 7 e × 30,44. Recordes respeitam o filtro; semanas/meses nas bordas podem ser parciais.", style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted)
+                            strings.getString(R.string.ui_today) to data.countIn(ReadingWindow(today, today)).toString(), strings.getString(R.string.ui_yesterday) to data.countIn(ReadingWindow(today.minusDays(1), today.minusDays(1))).toString(),
+                            strings.getString(R.string.ui_this_week) to data.countIn(week).toString(), strings.getString(R.string.ui_this_month) to data.countIn(ReadingWindow(today.withDayOfMonth(1), today)).toString(),
+                            strings.getString(R.string.ui_this_year) to data.countIn(ReadingWindow(today.withDayOfYear(1), today)).toString(),
+                            strings.getString(R.string.ui_distinct_comics) to data.unique.toString(), strings.getString(R.string.ui_daily_average) to data.dailyAverage.display(strings),
+                            strings.getString(R.string.ui_weekly_average1) to data.weeklyAverage.display(strings), strings.getString(R.string.ui_monthly_average1) to data.monthlyAverage.display(strings),
+                            strings.getString(R.string.ui_active_days) to data.activeDays.toString(), strings.getString(R.string.ui_days_without_reading) to data.inactiveDays.toString(),
+                            strings.getString(R.string.ui_daily_record) to (data.daily.maxOfOrNull { it.value } ?: 0.0).display(strings),
+                            strings.getString(R.string.ui_weekly_record) to (data.weekly.maxOfOrNull { it.value } ?: 0.0).display(strings),
+                            strings.getString(R.string.ui_monthly_record) to (data.monthly.maxOfOrNull { it.value } ?: 0.0).display(strings),
+                            strings.getString(R.string.ui_change_from_previous_period) to (data.comparison.percent?.let { "${it.display(strings)}%" } ?: strings.getString(R.string.ui_no_prior_baseline_22336))))
+                        Text(strings.getString(R.string.ui_1_weekly_and_monthly_averages_use_the_daily_average_7_and_30), style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted)
                     }
                     }
                     item { ReadingPeriodComparison(metadataEvents, window, today) }
@@ -170,8 +176,8 @@ import java.time.temporal.ChronoUnit
                 1 -> {
                     item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { ActivityCharts(data) { detailWindow = it } } }
                     item { ReadingHeatmap(data, today) { detailWindow = ReadingWindow(it, it) } }
-                    item { AnalyticsCard("Histórico completo no filtro") {
-                        TextButton(onClick = { oldestFirst = !oldestFirst }) { Text(if (oldestFirst) "Mais antigos primeiro" else "Mais recentes primeiro") }
+                    item { AnalyticsCard(strings.getString(R.string.ui_reading_history_for_this_filter)) {
+                        TextButton(onClick = { oldestFirst = !oldestFirst }) { Text(if (oldestFirst) strings.getString(R.string.ui_oldest_first) else strings.getString(R.string.ui_newest_first)) }
                         val ordered = remember(data.events, oldestFirst) {
                             data.events.sortedWith(compareBy<ReadingEvent> { it.readDate == null }.thenComparator { a, b ->
                                 if (oldestFirst) compareValues(a.readDate, b.readDate) else compareValues(b.readDate, a.readDate)
@@ -191,8 +197,9 @@ import java.time.temporal.ChronoUnit
 }
 
 @Composable private fun ReadingTabs(selectedTab: Int, onSelect: (Int) -> Unit) {
+    val strings = LocalContext.current.resources
     val tabs: @Composable () -> Unit = {
-        listOf("Overview", "Activity", "Habits", "Goals", "Forecast").forEachIndexed { index, name ->
+        listOf(strings.getString(R.string.ui_overview), strings.getString(R.string.ui_activity), strings.getString(R.string.ui_habits), strings.getString(R.string.ui_goals), strings.getString(R.string.ui_forecast)).forEachIndexed { index, name ->
             Tab(selected = selectedTab == index, onClick = { onSelect(index) },
                 modifier = Modifier.heightIn(min = 48.dp),
                 selectedContentColor = PanelPalette.ink, unselectedContentColor = PanelPalette.muted) {
@@ -214,33 +221,36 @@ import java.time.temporal.ChronoUnit
 }
 
 @Composable private fun ActivityCharts(data: ReadingMetrics, onSelect: (ReadingWindow) -> Unit) {
-    var mode by rememberSaveable { mutableStateOf("Diária") }
-    AnalyticsChoice("Evolução", mode, listOf("Diária", "Semanal", "Mensal", "Anual", "Acumulada", "Média móvel 7", "Média móvel 30"), { it }) { mode = it }
-    val points = when (mode) { "Semanal" -> data.weekly; "Mensal" -> data.monthly; "Anual" -> data.yearly; "Acumulada" -> data.cumulative; "Média móvel 7" -> data.moving7; "Média móvel 30" -> data.moving30; else -> data.daily }
-    ReadingChart(mode, points, mode == "Acumulada" || mode.startsWith("Média")) { point ->
-        val end = when (mode) { "Semanal" -> point.date.plusDays(6); "Mensal" -> point.date.withDayOfMonth(point.date.lengthOfMonth()); "Anual" -> point.date.withDayOfYear(point.date.lengthOfYear()); "Acumulada" -> point.date; "Média móvel 7" -> point.date; "Média móvel 30" -> point.date; else -> point.date }.coerceAtMost(data.window.end)
-        val start = when (mode) { "Acumulada" -> data.window.start; "Média móvel 7" -> point.date.minusDays(6); "Média móvel 30" -> point.date.minusDays(29); else -> point.date }.coerceAtLeast(data.window.start)
+    val strings = LocalContext.current.resources
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    val modes = listOf(strings.getString(R.string.ui_daily), strings.getString(R.string.ui_weekly), strings.getString(R.string.ui_monthly), strings.getString(R.string.ui_yearly), strings.getString(R.string.ui_cumulative), strings.getString(R.string.ui_7_day_moving_average), strings.getString(R.string.ui_30_day_moving_average))
+    AnalyticsChoice(strings.getString(R.string.ui_reading_trend), mode, modes.indices.toList(), { modes[it] }) { mode = it }
+    val points = when (mode) { 1 -> data.weekly; 2 -> data.monthly; 3 -> data.yearly; 4 -> data.cumulative; 5 -> data.moving7; 6 -> data.moving30; else -> data.daily }
+    ReadingChart(modes[mode], points, mode >= 4) { point ->
+        val end = when (mode) { 1 -> point.date.plusDays(6); 2 -> point.date.withDayOfMonth(point.date.lengthOfMonth()); 3 -> point.date.withDayOfYear(point.date.lengthOfYear()); 4 -> point.date; 5 -> point.date; 6 -> point.date; else -> point.date }.coerceAtMost(data.window.end)
+        val start = when (mode) { 4 -> data.window.start; 5 -> point.date.minusDays(6); 6 -> point.date.minusDays(29); else -> point.date }.coerceAtLeast(data.window.start)
         onSelect(ReadingWindow(start, end))
     }
-    if (mode == "Mensal") {
+    if (mode == 2) {
         data.monthly.zipWithNext().takeLast(3).forEach { (previous, current) ->
-            Text("${current.date.year}-${current.date.monthValue}: ${if (previous.value == 0.0) "sem base anterior" else "${((current.value - previous.value) * 100 / previous.value).display()}%"} · diferença ${(current.value - previous.value).display()}", style = MaterialTheme.typography.bodySmall)
+            Text(strings.getString(R.string.ui_difference, current.date.year, current.date.monthValue, if (previous.value == 0.0) strings.getString(R.string.ui_no_prior_baseline) else "${((current.value - previous.value) * 100 / previous.value).display(strings)}%", (current.value - previous.value).display(strings)), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 @Composable private fun ReadingHeatmap(data: ReadingMetrics, today: LocalDate, onSelect: (LocalDate) -> Unit) {
+    val strings = LocalContext.current.resources
     var year by rememberSaveable { mutableIntStateOf(today.year) }
     val counts = remember(data.events) { data.events.mapNotNull { it.date() }.groupingBy { it }.eachCount() }
     val start = weekStart(LocalDate.of(year, 1, 1))
     val end = LocalDate.of(year, 12, 31)
     val weeks = (ChronoUnit.DAYS.between(start, end) / 7 + 1).toInt()
-    AnalyticsCard("Calendário de atividade · $year") {
+    AnalyticsCard(strings.getString(R.string.ui_activity_calendar, year)) {
         FlowRow {
-            TextButton(onClick = { if (year > 1) year-- }) { Text("‹ Ano anterior") }
-            TextButton(onClick = { if (year < today.year) year++ }, enabled = year < today.year) { Text("Próximo ano ›") }
+            TextButton(onClick = { if (year > 1) year-- }) { Text(strings.getString(R.string.ui_previous_year)) }
+            TextButton(onClick = { if (year < today.year) year++ }, enabled = year < today.year) { Text(strings.getString(R.string.ui_next_year)) }
         }
-        Text("Segunda → domingo · intensidade = leituras · células fora do filtro ficam desativadas.", style = MaterialTheme.typography.bodySmall)
+        Text(strings.getString(R.string.ui_monday_to_sunday_darker_or_lighter_cells_show_reading_volume), style = MaterialTheme.typography.bodySmall)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             items((0 until weeks).toList()) { week ->
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -251,7 +261,7 @@ import java.time.temporal.ChronoUnit
                         val count = counts[date] ?: 0
                         val enabled = date.year == year && date <= today && date in data.window
                         Box(Modifier.size(48.dp).clickable(enabled) { onSelect(date) }
-                            .semantics { contentDescription = "$date: $count leituras" }, contentAlignment = Alignment.Center) {
+                            .semantics { contentDescription = strings.getString(R.string.ui_readings, date.displayDate(strings), count) }, contentAlignment = Alignment.Center) {
                             Box(Modifier.size(32.dp).background(
                                 if (!enabled) PanelPalette.background else if (count == 0) PanelPalette.raised
                                 else PanelPalette.brand.copy(alpha = (0.25f + count.coerceAtMost(5) * 0.15f)),
@@ -266,38 +276,39 @@ import java.time.temporal.ChronoUnit
 }
 
 @Composable private fun ReadingHabits(data: ReadingMetrics, today: LocalDate) {
-    AnalyticsCard("Reading Habits") {
-        val names = listOf("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
-        Text("Média por dia da semana", style = MaterialTheme.typography.labelLarge, color = PanelPalette.muted)
+    val strings = LocalContext.current.resources
+    AnalyticsCard(strings.getString(R.string.ui_reading_habits)) {
+        val names = listOf(strings.getString(R.string.ui_monday), strings.getString(R.string.ui_tuesday), strings.getString(R.string.ui_wednesday), strings.getString(R.string.ui_thursday), strings.getString(R.string.ui_friday), strings.getString(R.string.ui_saturday), strings.getString(R.string.ui_sunday))
+        Text(strings.getString(R.string.ui_average_by_day_of_the_week), style = MaterialTheme.typography.labelLarge, color = PanelPalette.muted)
         data.weekdayAverages.forEach { (day, value) ->
-            AnalyticsBar(names[day.value - 1], value.display(),
+            AnalyticsBar(names[day.value - 1], value.display(strings),
                 (value / (data.weekdayAverages.values.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0)).toFloat())
         }
         val weekdayTotals = data.daily.groupBy { it.date.dayOfWeek }.mapValues { (_, values) -> values.sumOf { it.value } }
         val best = weekdayTotals.maxByOrNull { it.value }
         val least = weekdayTotals.minByOrNull { it.value }
-        Text(if (data.activeDays == 0) "Sem atividade para comparar hábitos." else "Maior volume: ${names[best!!.key.value - 1]} · menor: ${names[least!!.key.value - 1]}")
+        Text(if (data.activeDays == 0) strings.getString(R.string.ui_no_activity_to_compare_reading_habits) else strings.getString(R.string.ui_most_reading_least, names[best!!.key.value - 1], names[least!!.key.value - 1]))
         val weekdays = data.daily.filter { it.date.dayOfWeek.value <= 5 }
         val weekends = data.daily.filter { it.date.dayOfWeek.value > 5 }
         fun avg(points: List<ReadingPoint>) = if (points.isEmpty()) 0.0 else points.sumOf { it.value } / points.size
-        Text("Dias úteis: ${avg(weekdays).display()}/dia · fim de semana: ${avg(weekends).display()}/dia")
-        Text("${data.activePercent.display()}% dos dias ativos · ${data.perActiveDay.display()} quadrinhos por dia ativo")
-        if (data.hours.isEmpty()) Text("Horários não disponíveis neste filtro.")
+        Text(strings.getString(R.string.ui_weekdays_day_weekends_day, avg(weekdays).display(strings), avg(weekends).display(strings)))
+        Text(strings.getString(R.string.ui_active_days_comics_per_active_day, data.activePercent.display(strings), data.perActiveDay.display(strings)))
+        if (data.hours.isEmpty()) Text(strings.getString(R.string.ui_no_reading_times_for_this_filter))
         else {
-            Text("Horários conhecidos (${data.hours.values.sum()} registros)")
+            Text(strings.getString(R.string.ui_known_reading_times_entries, data.hours.values.sum()))
             data.hours.forEach { (hour, count) ->
                 AnalyticsBar("${hour.toString().padStart(2, '0')}h", count.toString(),
                     count.toFloat() / (data.hours.values.maxOrNull() ?: 1))
             }
         }
     }
-    AnalyticsCard("Sequências de leitura") {
-        Text("Atual: ${data.currentStreak?.days ?: 0} dias · início ${data.currentStreak?.start ?: "—"}")
-        Text("Maior no filtro: ${data.streaks.maxOfOrNull { it.days } ?: 0} dias")
-        Text("Dias ativos no mês: ${data.daily.count { it.value > 0 && it.date.year == today.year && it.date.month == today.month }}")
-        Text("Sequências respeitam o filtro global; selecione Todo o período para recordes históricos.", style = MaterialTheme.typography.bodySmall)
+    AnalyticsCard(strings.getString(R.string.ui_reading_streaks)) {
+        Text(strings.getString(R.string.ui_current_days_started, data.currentStreak?.days ?: 0, data.currentStreak?.start?.displayDate(strings) ?: "—"))
+        Text(strings.getString(R.string.ui_longest_in_this_filter_days, data.streaks.maxOfOrNull { it.days } ?: 0))
+        Text(strings.getString(R.string.ui_active_days_this_month, data.daily.count { it.value > 0 && it.date.year == today.year && it.date.month == today.month }))
+        Text(strings.getString(R.string.ui_streaks_follow_the_global_filter_choose_all_time_to_see_your), style = MaterialTheme.typography.bodySmall)
         LazyColumn(Modifier.heightIn(max = 220.dp)) {
-            items(data.streaks.asReversed(), key = { it.start.toString() }) { streak -> Text("${streak.start} — ${streak.end} · ${streak.days} dias") }
+            items(data.streaks.asReversed(), key = { it.start.toString() }) { streak -> Text(strings.getString(R.string.ui_days, streak.start.displayDate(strings), streak.end.displayDate(strings), streak.days)) }
         }
     }
 }
