@@ -443,7 +443,7 @@
     <string name="ui_scale_0_tap_for_details">Escala de 0 a %1$s · toque para ver detalhes</string>
     <string name="ui_search">Busca</string>
     <string name="ui_search_local_comics">Buscar quadrinhos locais</string>
-    <string name="ui_search_marvel_series">Buscar séries da Marvel</string>
+    <string name="ui_search_marvel_series">Buscar séries</string>
     <string name="ui_search_metron">Buscar no Metron</string>
     <string name="ui_search_results">Resultados da busca</string>
     <string name="ui_search_saved_series">Buscar séries salvas</string>

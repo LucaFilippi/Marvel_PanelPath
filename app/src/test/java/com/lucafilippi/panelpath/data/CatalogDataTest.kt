@@ -80,9 +80,15 @@ class CatalogDataTest {
         assertEquals("1", issue.number)
         assertEquals(1963, issue.series?.yearBegan)
         assertNull(issue.image)
-        assertNull(gcdSeries(series.deepCopy().apply {
+        val dc = gcdSeries(series.deepCopy().apply {
             addProperty("publisher", "https://www.comics.org/api/publisher/54/")
+        })
+        assertEquals(Universe.DC, publisherUniverse(dc?.publisher?.name))
+        assertNull(gcdSeries(series.deepCopy().apply {
+            addProperty("publisher", "https://www.comics.org/api/publisher/999999/")
         }))
+        val dcVolume = vineSeries(row("""{"id":10,"name":"Batman","publisher":{"id":10,"name":"DC Comics"}}"""))
+        assertEquals(Universe.DC, publisherUniverse(dcVolume?.publisher?.name))
         assertNull(gcdExternalId("https://other.example/api/issue/17568/", "issue"))
         assertEquals("Amazing Spider-Man" to "1", splitIssueQuery("Amazing Spider-Man #1"))
     }

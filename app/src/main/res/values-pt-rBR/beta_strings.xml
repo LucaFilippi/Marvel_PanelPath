@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">PanelPath</string>
     <string name="language">Idioma</string>
-    <string name="language_welcome">Escolha seu idioma para começar a organizar e acompanhar suas leituras de quadrinhos da Marvel.</string>
+    <string name="language_welcome">Escolha seu idioma para começar.</string>
     <string name="continue_action">Continuar</string>
     <string name="close_action">Fechar</string>
     <string name="tutorial_help">Ajuda e tutorial</string>
@@ -13,7 +13,7 @@
     <string name="tutorial_next">Avançar</string>
     <string name="tutorial_start">Começar a usar o PanelPath</string>
     <string name="tutorial_welcome">Boas-vindas ao PanelPath</string>
-    <string name="tutorial_welcome_detail">Monte sua biblioteca pessoal e acompanhe suas leituras da primeira edição até a última releitura.</string>
+    <string name="tutorial_welcome_detail">Crie sua biblioteca e acompanhe seus quadrinhos da primeira edição à última releitura.</string>
     <string name="tutorial_navigation">Conheça a navegação</string>
     <string name="tutorial_navigation_detail">Use as abas inferiores para abrir a biblioteca, as sagas, as avaliações, o painel ou a busca.</string>
     <string name="tutorial_search">Encontre quadrinhos e séries</string>
@@ -23,13 +23,13 @@
     <string name="tutorial_sagas">Monte uma ordem de leitura</string>
     <string name="tutorial_sagas_detail">Crie uma saga para um evento ou arco, adicione edições e séries na ordem que preferir e abra a saga para ver qual é a próxima leitura.</string>
     <string name="tutorial_dashboard">Acompanhe suas leituras</string>
-    <string name="tutorial_dashboard_detail">O painel reúne histórico, volume de leitura e progresso da coleção. Na aba Metas, defina objetivos diários, semanais ou mensais.</string>
+    <string name="tutorial_dashboard_detail">Cada universo tem painel, estatísticas e metas de leitura diárias, semanais ou mensais.</string>
     <string name="tutorial_backup">Guarde uma cópia dos seus dados</string>
-    <string name="tutorial_backup_detail">Abra Dados e backup nas Configurações para exportar uma cópia completa. Importe um backup para mesclar registros ou restaurar uma cópia anterior.</string>
+    <string name="tutorial_backup_detail">Faça backup de todo o aplicativo ou de um universo. Configure o acesso compartilhado às APIs em Provedores de dados, nas Configurações.</string>
     <string name="tutorial_complete">Tudo pronto para ler</string>
     <string name="tutorial_complete_detail">Abra um quadrinho na biblioteca ou use a Busca para encontrar um. Você pode refazer o tutorial nas Configurações quando quiser.</string>
-    <string name="beta_version">PanelPath — Beta 1.0.1</string>
-    <string name="beta_details">Esta beta pública adiciona novos provedores de dados. Os recursos podem mudar durante o desenvolvimento.</string>
+    <string name="beta_version">PanelPath — Beta 2.0.0</string>
+    <string name="beta_details">Explore Marvel e DC com bibliotecas, metas de leitura e painéis independentes.</string>
     <string name="want_to_read">Quero ler</string>
     <string name="in_reading">Lendo</string>
     <string name="favorites">Favoritos</string>
@@ -56,4 +56,15 @@
     <string name="missing_reading_issue_error">Quadrinho não encontrado.</string>
     <string name="reading_validation_error">Confira os dados da leitura e tente novamente.</string>
     <string name="goal_validation_error">Confira o nome, a quantidade de leituras e o prazo da meta.</string>
+    <string name="choose_universe">Qual universo você quer explorar?</string>
+    <string name="panelpath_tagline">Seus quadrinhos. Seu universo. Sua jornada.</string>
+    <string name="panelpath_independent">PanelPath é um aplicativo independente para leitores da Marvel e da DC Comics.</string>
+    <string name="universe_card_label">Universo %1$s</string>
+    <string name="switch_universe">Trocar para %1$s</string>
+    <string name="current_universe">Universo atual: %1$s</string>
+    <string name="universe_load_failed">Não foi possível abrir suas bibliotecas. Tente novamente para retomar a atualização.</string>
+    <string name="universe_retry">Tentar novamente</string>
+    <string name="export_universe_backup">Exportar backup de %1$s (JSON)</string>
+    <string name="tutorial_universes">Marvel e DC</string>
+    <string name="tutorial_universes_detail">Escolha um universo ao abrir o PanelPath. Use as Configurações para trocar de universo e acessar sua biblioteca, suas sagas e seu histórico de leitura.</string>
 </resources>

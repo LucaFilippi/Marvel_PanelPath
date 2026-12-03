@@ -3,6 +3,7 @@ package com.lucafilippi.panelpath
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,32 +17,96 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lucafilippi.panelpath.data.Universe
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
-object PanelPalette {
-    val background = Color(0xFF0B0B0F)
-    val surface = Color(0xFF141419)
-    val raised = Color(0xFF1C1C23)
-    val brand = Color(0xFFED1D24)
-    val action = Color(0xFFB8141A)
-    val accent = Color(0xFFFF7278)
-    val ink = Color(0xFFF5F5F7)
-    val muted = Color(0xFFA1A1AA)
-    val track = Color(0xFF373741)
-    val border = Color(0xFF2B2B35)
-    val success = Color(0xFF34D399)
-    val gold = Color(0xFFD4AF37)
-    val editorial = Color(0xFF2D151C)
-    val scrim = Color(0xE60B0B0F)
+internal data class PanelColors(
+    val background: Color,
+    val surface: Color,
+    val raised: Color,
+    val brand: Color,
+    val action: Color,
+    val accent: Color,
+    val ink: Color,
+    val muted: Color,
+    val track: Color,
+    val border: Color,
+    val success: Color,
+    val gold: Color,
+    val editorial: Color,
+    val scrim: Color
+)
+
+private val marvelColors = PanelColors(
+    background = Color(0xFF0B0B0F),
+    surface = Color(0xFF141419),
+    raised = Color(0xFF1C1C23),
+    brand = Color(0xFFED1D24),
+    action = Color(0xFFB8141A),
+    accent = Color(0xFFFF7278),
+    ink = Color(0xFFF5F5F7),
+    muted = Color(0xFFA1A1AA),
+    track = Color(0xFF373741),
+    border = Color(0xFF2B2B35),
+    success = Color(0xFF34D399),
+    gold = Color(0xFFD4AF37),
+    editorial = Color(0xFF2D151C),
+    scrim = Color(0xE60B0B0F)
+)
+
+private val dcColors = PanelColors(
+    background = Color(0xFF090D16),
+    surface = Color(0xFF131D2D),
+    raised = Color(0xFF1C2A40),
+    brand = Color(0xFF0065E0),
+    action = Color(0xFF0065E0),
+    accent = Color(0xFF3693FF),
+    ink = Color(0xFFF1F5FC),
+    muted = Color(0xFFA8B8D0),
+    track = Color(0xFF263750),
+    border = Color(0xFF263750),
+    success = Color(0xFF34D399),
+    gold = Color(0xFFA7CDFF),
+    editorial = Color(0xFF003B80),
+    scrim = Color(0xE6090D16)
+)
+
+private val LocalPanelColors = staticCompositionLocalOf { marvelColors }
+internal val PanelPalette: PanelColors
+    @Composable get() = LocalPanelColors.current
+
+internal fun colorsFor(universe: Universe) = when (universe) {
+    Universe.MARVEL -> marvelColors
+    Universe.DC -> dcColors
+}
+
+private val neutralLogo = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+private val dcLogo = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+    0f, 0f, 1f, 0f, 0f,
+    0.45f, 0.55f, 0f, 0f, 0f,
+    1f, 0f, 0f, 0f, 0f,
+    0f, 0f, 0f, 1f, 0f
+)))
+
+@Composable internal fun PanelLogo(modifier: Modifier, universe: Universe? = null) {
+    Image(painterResource(R.drawable.panelpath_logo), contentDescription = null, modifier = modifier,
+        colorFilter = when (universe) {
+            Universe.MARVEL -> null
+            Universe.DC -> dcLogo
+            null -> neutralLogo
+        })
 }
 
 internal object PanelShape {
@@ -73,7 +138,16 @@ private val panelTypography = Typography(
     contentColor = Color.White
 )
 
-@Composable internal fun PanelTheme(content: @Composable () -> Unit) {
+@Composable internal fun PanelTheme(universe: Universe? = null, content: @Composable () -> Unit) {
+    val colors = universe?.let(::colorsFor) ?: marvelColors.copy(
+        brand = dcColors.ink, accent = dcColors.ink, action = Color(0xFF374151), editorial = marvelColors.raised
+    )
+    CompositionLocalProvider(LocalPanelColors provides colors) {
+        PanelMaterialTheme(content)
+    }
+}
+
+@Composable private fun PanelMaterialTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = PanelPalette.accent,
@@ -196,6 +270,7 @@ private val panelTypography = Typography(
 }
 
 @Composable internal fun EditorialPanel(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val brand = PanelPalette.brand
     Box(
         modifier.fillMaxWidth().clip(PanelShape.feature)
             .background(Brush.horizontalGradient(listOf(PanelPalette.raised, PanelPalette.editorial)))
@@ -206,7 +281,7 @@ private val panelTypography = Typography(
             while (x < size.width) {
                 var y = step / 2
                 while (y < size.height) {
-                    drawCircle(PanelPalette.brand.copy(alpha = .14f * x / size.width),
+                    drawCircle(brand.copy(alpha = .14f * x / size.width),
                         radius = 1.dp.toPx(), center = Offset(x, y))
                     y += step
                 }

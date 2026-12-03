@@ -53,6 +53,6 @@
     <string name="provider_connect_to">Connect to %1$s</string>
     <string name="provider_later">Set up later</string>
     <string name="provider_possible_duplicate">Issue saved separately. A similar edition is already in your library.</string>
-    <string name="provider_issue_search_hint">Add an issue number to narrow the search, for example Amazing Spider-Man #1.</string>
+    <string name="provider_issue_search_hint">Add an issue number to narrow the search (for example, Series title #1).</string>
     <string name="provider_tutorial_search">Enter a title to find comics and series. In Automatic mode, PanelPath can use Grand Comics Database without an account. Open a result to save it or check its source.</string>
 </resources>

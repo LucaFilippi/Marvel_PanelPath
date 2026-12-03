@@ -111,13 +111,19 @@ class BackupRepository(private val db: PanelDatabase, private val version: Strin
             val local = snapshotRows()
             if (replace) {
                 requireNotNull(safetyCopy) { "A safety copy is required for restore." }(local)
-                db.backup().clearSagas()
-                db.backup().clearIssues()
-                db.backup().clearSeries()
-                db.backup().clearGoals()
-                insert(data)
-                db.backup().putPreferences(data.preferences)
+                replace(data, restorePreferences = true)
             } else merge(local, data)
+        }
+    }
+
+    internal suspend fun replace(data: PanelBackup, restorePreferences: Boolean) = db.withTransaction {
+        with(db.backup()) {
+            clearSagas()
+            clearIssues()
+            clearSeries()
+            clearGoals()
+            insert(data)
+            if (restorePreferences) putPreferences(data.preferences)
         }
     }
 

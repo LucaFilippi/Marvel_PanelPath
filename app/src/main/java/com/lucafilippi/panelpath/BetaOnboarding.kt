@@ -5,7 +5,6 @@ import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -16,7 +15,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -24,7 +22,7 @@ import java.util.Locale
 
 internal enum class PanelLanguage(val tag: String, val label: String) {
     ENGLISH("en-US", "English (United States)"),
-    PORTUGUESE("pt-BR", "Português (Brasil)");
+    PORTUGUESE("pt-BR", "PortuguÃªs (Brasil)");
 
     val locale: Locale get() = Locale.forLanguageTag(tag)
 
@@ -68,7 +66,7 @@ internal fun LanguageWelcome(suggested: PanelLanguage, onConfirm: (PanelLanguage
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
     ) {
-        Image(painterResource(R.drawable.panelpath_logo), contentDescription = null, Modifier.size(136.dp))
+        PanelLogo(Modifier.size(136.dp))
         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
         Text(stringResource(R.string.language_welcome))
         LanguageOptions(selected) { selected = it }
@@ -100,6 +98,7 @@ internal fun LanguageOptions(selected: PanelLanguage, onSelect: (PanelLanguage) 
 
 internal enum class TutorialStep(val route: String, @StringRes val title: Int, @StringRes val detail: Int) {
     WELCOME("home", R.string.tutorial_welcome, R.string.tutorial_welcome_detail),
+    UNIVERSES("home", R.string.tutorial_universes, R.string.tutorial_universes_detail),
     NAVIGATION("library", R.string.tutorial_navigation, R.string.tutorial_navigation_detail),
     SEARCH("search", R.string.tutorial_search, R.string.provider_tutorial_search),
     LIBRARY("library", R.string.tutorial_library, R.string.tutorial_library_detail),

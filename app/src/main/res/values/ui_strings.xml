@@ -443,7 +443,7 @@
     <string name="ui_scale_0_tap_for_details">Scale: 0–%1$s · tap for details</string>
     <string name="ui_search">Search</string>
     <string name="ui_search_local_comics">Search local comics</string>
-    <string name="ui_search_marvel_series">Search Marvel series</string>
+    <string name="ui_search_marvel_series">Search series</string>
     <string name="ui_search_metron">Search Metron</string>
     <string name="ui_search_results">Search Results</string>
     <string name="ui_search_saved_series">Search saved series</string>

@@ -128,7 +128,7 @@ import com.lucafilippi.panelpath.data.*
                             Text(strings.getString(R.string.ui_issues_read_baf59, parent?.year ?: single?.year ?: "", completed, total), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                             PanelProgress(if (total == 0) 0f else completed.toFloat() / total, Modifier.fillMaxWidth().padding(top = 6.dp))
                         }
-                        if (total > 0 && completed == total) Text("✓", color = PanelPalette.success)
+                        if (total > 0 && completed == total) Text("âœ“", color = PanelPalette.success)
                         Icon(if (expanded[entry.id] == true) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, strings.getString(R.string.ui_expand_issues))
                         Box {
                             IconButton(onClick = { actions = true }) { Icon(Icons.Outlined.MoreVert, strings.getString(R.string.ui_entry_actions)) }
@@ -144,17 +144,18 @@ import com.lucafilippi.panelpath.data.*
                     AnimatedVisibility(expanded[entry.id] == true) {
                         Column(Modifier.padding(horizontal = 12.dp)) {
                             val rows = if (single != null) listOf(single) else members.mapNotNull { issueById[it.issueId] }
+                            val palette = PanelPalette
                             rows.forEach { issue ->
                                 val read = issue.status == ReadingStatus.COMPLETED
                                 Row(Modifier.fillMaxWidth().drawBehind {
                                     val center = 7.dp.toPx()
-                                    drawLine(PanelPalette.track, Offset(center, 0f), Offset(center, size.height), 1.dp.toPx())
-                                    drawCircle(if (read) PanelPalette.success else PanelPalette.muted, 3.dp.toPx(),
+                                    drawLine(palette.track, Offset(center, 0f), Offset(center, size.height), 1.dp.toPx())
+                                    drawCircle(if (read) palette.success else palette.muted, 3.dp.toPx(),
                                         Offset(center, size.height / 2))
                                 }.padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("#${issue.number.ifBlank { "?" }} ${issue.title}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${issue.status.label()}${issue.rating?.let { " · $it / 5 ★" } ?: ""}",
+                                        Text("${issue.status.label()}${issue.rating?.let { " Â· $it / 5 â˜…" } ?: ""}",
                                             color = if (read) PanelPalette.success else PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                                     }
                                     TextButton(onClick = { vm.setStatus(issue, if (issue.status == ReadingStatus.COMPLETED) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED) }) { Text(if (issue.status == ReadingStatus.COMPLETED) strings.getString(R.string.ui_unread) else strings.getString(R.string.ui_read_852b4)) }

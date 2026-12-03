@@ -43,11 +43,17 @@ internal data class MetronIssue(
 }
 
 private interface MetronApi {
-    @GET("publisher/") suspend fun publishers(@Query("name") name: String = "Marvel"): Page<CatalogPublisher>
-    @GET("series/") suspend fun series(@Query("q") query: String, @Query("publisher_name") publisher: String = "Marvel", @Query("page") page: Int = 1): Page<MetronSeries>
+    @GET("publisher/") suspend fun publishers(@Query("name") name: String? = "Marvel", @Query("gcd_id") gcdId: Int? = null): Page<CatalogPublisher>
+    @GET("series/") suspend fun series(@Query("q") query: String, @Query("publisher_name") publisher: String? = "Marvel", @Query("page") page: Int = 1, @Query("publisher_id") publisherId: Int? = null): Page<MetronSeries>
     @GET("series/{id}/") suspend fun seriesDetail(@Path("id") id: Int): MetronSeries
     @GET("series/{id}/issue_list/") suspend fun issues(@Path("id") seriesId: Int, @Query("page") page: Int = 1): Page<MetronIssue>
-    @GET("issue/") suspend fun searchIssues(@Query("series_name") query: String, @Query("publisher_name") publisher: String = "Marvel", @Query("page") page: Int = 1): Page<MetronIssue>
+    @GET("issue/") suspend fun searchIssues(
+        @Query("series_name") query: String,
+        @Query("publisher_name") publisher: String? = "Marvel",
+        @Query("page") page: Int = 1,
+        @Query("publisher_id") publisherId: Int? = null,
+        @Query("number") number: String? = null
+    ): Page<MetronIssue>
     @GET("issue/{id}/") suspend fun issue(@Path("id") id: Int): MetronIssue
 }
 
@@ -96,6 +102,21 @@ internal class MetronRepository(
 
     override suspend fun series(q: String, page: Int) = call { series(q, page = page).map(MetronSeries::catalog) }
     override suspend fun searchIssues(q: String, page: Int) = call { searchIssues(q, page = page).map(MetronIssue::catalog) }
+    suspend fun series(q: String, page: Int, universe: Universe, publisherId: Int?) = call {
+        series(q, universe.publisherQuery.takeIf { publisherId == null }, page, publisherId).map(MetronSeries::catalog)
+    }
+
+    suspend fun searchIssues(q: String, page: Int, universe: Universe, publisherId: Int?) = call {
+        val (series, number) = splitIssueQuery(q)
+        searchIssues(series, universe.publisherQuery.takeIf { publisherId == null }, page, publisherId, number)
+            .map(MetronIssue::catalog)
+    }
+
+    suspend fun publisherId(universe: Universe) = call {
+        publishers(name = null, gcdId = universe.gcdPublisherId).results
+            .singleOrNull { publisherUniverse(it.name) == universe }?.id?.positiveId()
+    }
+
     override suspend fun seriesDetail(id: Int) = call { seriesDetail(id).catalog() }
     override suspend fun issues(seriesId: Int, page: Int) = call { issues(seriesId, page).map(MetronIssue::catalog) }
     override suspend fun issue(id: Int) = call { issue(id).catalog() }

@@ -33,7 +33,7 @@ import java.io.File
     var lastSuccess by remember { mutableStateOf(files.lastSuccess()) }
     var hasSafety by remember { mutableStateOf(files.hasSafetyCopy()) }
     var share by remember { mutableStateOf<Pair<File, String>?>(null) }
-    var pending by remember { mutableStateOf<PanelBackup?>(null) }
+    var pending by remember { mutableStateOf<UniverseBackup?>(null) }
     var confirmRestore by remember { mutableStateOf(false) }
 
     fun perform(fallback: String, operation: suspend () -> Unit) {
@@ -63,12 +63,14 @@ import java.io.File
         }
     }
     val full = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupExport.FULL.mime)) { save(BackupExport.FULL, it) }
+    val marvel = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupExport.MARVEL.mime)) { save(BackupExport.MARVEL, it) }
+    val dc = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupExport.DC.mime)) { save(BackupExport.DC, it) }
     val readings = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupExport.READINGS.mime)) { save(BackupExport.READINGS, it) }
     val statistics = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BackupExport.STATISTICS.mime)) { save(BackupExport.STATISTICS, it) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) perform(strings.getString(R.string.ui_could_not_read_a_compatible_panelpath_backup)) { pending = files.read(uri) }
     }
-    fun import(data: PanelBackup, replace: Boolean) = perform(strings.getString(R.string.ui_import_failed_the_previous_data_was_preserved)) {
+    fun import(data: UniverseBackup, replace: Boolean) = perform(strings.getString(R.string.ui_import_failed_the_previous_data_was_preserved)) {
         files.import(data, replace)
         pending = null
         confirmRestore = false
@@ -86,6 +88,12 @@ import java.io.File
                 Icon(Icons.Outlined.FileDownload, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(strings.getString(R.string.ui_export_full_backup_json))
+            }
+            OutlinedButton(enabled = !busy, onClick = { marvel.launch(BackupExport.MARVEL.filename) }) {
+                Text(strings.getString(R.string.export_universe_backup, Universe.MARVEL.label))
+            }
+            OutlinedButton(enabled = !busy, onClick = { dc.launch(BackupExport.DC.filename) }) {
+                Text(strings.getString(R.string.export_universe_backup, Universe.DC.label))
             }
             OutlinedButton(enabled = !busy, onClick = { readings.launch(BackupExport.READINGS.filename) }) { Text(strings.getString(R.string.ui_export_reading_data_csv)) }
             OutlinedButton(enabled = !busy, onClick = { statistics.launch(BackupExport.STATISTICS.filename) }) { Text(strings.getString(R.string.ui_export_reading_statistics_csv)) }
@@ -116,12 +124,14 @@ import java.io.File
         message?.let { Text(it, color = PanelPalette.muted) }
     }
     pending?.let { data ->
+        val summary = data.universes.keys.joinToString { it.label } + "\n" +
+            data.summaryRows().displaySummary(strings)
         if (confirmRestore) AlertDialog(onDismissRequest = { if (!busy) confirmRestore = false }, title = { Text(strings.getString(R.string.ui_replace_local_data)) },
-            text = { Text(strings.getString(R.string.ui_panelpath_will_save_a_local_safety_copy_before_replacing_the, data.displaySummary(strings))) },
+            text = { Text(strings.getString(R.string.ui_panelpath_will_save_a_local_safety_copy_before_replacing_the, summary)) },
             confirmButton = { TextButton(enabled = !busy, onClick = { import(data, true) }) { Text(strings.getString(R.string.ui_restore_backup), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(enabled = !busy, onClick = { confirmRestore = false }) { Text(strings.getString(R.string.ui_back)) } })
         else AlertDialog(onDismissRequest = { if (!busy) pending = null }, title = { Text(strings.getString(R.string.ui_panelpath_backup)) },
-            text = { Text(strings.getString(R.string.ui_nexported_n_nmerge_keeps_existing_records_when_their_ids_mat, data.displaySummary(strings), backupDate(data.exportedAt, strings) ?: data.exportedAt)) },
+            text = { Text(strings.getString(R.string.ui_nexported_n_nmerge_keeps_existing_records_when_their_ids_mat, summary, backupDate(data.exportedAt, strings) ?: data.exportedAt)) },
             confirmButton = { TextButton(enabled = !busy, onClick = { import(data, false) }) { Text(strings.getString(R.string.ui_merge_data)) } },
             dismissButton = { Row {
                 TextButton(enabled = !busy, onClick = { pending = null }) { Text(strings.getString(R.string.ui_cancel)) }

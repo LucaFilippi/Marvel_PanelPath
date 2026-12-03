@@ -72,6 +72,31 @@ class CatalogProviderTest {
         assertEquals(Credentials.basic(newLogin.username, newLogin.password, Charsets.UTF_8), sent.last().header("Authorization"))
     }
 
+    @Test fun metronUsesTheVerifiedPublisherIdForBothCatalogueSearches() = runBlocking {
+        val api = MetronRepository({ null }, { "legacy-fixture" }, { true }, { resources }, client { request ->
+            when (request.url.encodedPath) {
+                "/api/publisher/" -> {
+                    assertEquals("54", request.url.queryParameter("gcd_id"))
+                    reply(request, """{"count":1,"results":[{"id":7,"name":"DC Comics"}]}""")
+                }
+                "/api/series/", "/api/issue/" -> {
+                    assertEquals("7", request.url.queryParameter("publisher_id"))
+                    assertNull(request.url.queryParameter("publisher_name"))
+                    if (request.url.encodedPath == "/api/issue/") {
+                        assertEquals("Batman", request.url.queryParameter("series_name"))
+                        assertEquals("1", request.url.queryParameter("number"))
+                    }
+                    reply(request, """{"count":0,"results":[]}""")
+                }
+                else -> error("Unexpected catalogue request")
+            }
+        })
+        val publisher = (api.publisherId(Universe.DC) as ApiResult.Success).value
+        assertEquals(7, publisher)
+        assertTrue(api.series("Batman", 1, Universe.DC, publisher) is ApiResult.Success)
+        assertTrue(api.searchIssues("Batman #1", 1, Universe.DC, publisher) is ApiResult.Success)
+    }
+
     @Test fun comicVineUsesOnlyItsOwnApiKeyAndReadsMarvelVolumesAndDetails() = runBlocking {
         val volume = """{"id":2127,"name":"The Amazing Spider-Man","start_year":1963,
             "publisher":{"id":31,"name":"Marvel"},"count_of_issues":100}"""

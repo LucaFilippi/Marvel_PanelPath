@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0-beta — Marvel and DC
+
+- Added a bilingual universe picker for fresh launches and in-app switching through Settings.
+- Added a DC theme across shared screens and retained Marvel's red theme.
+- Scoped libraries, ratings, reading queue, history, sagas, analytics, and goals by universe.
+- Filtered Metron, Grand Comics Database, and Comic Vine results by publisher metadata.
+- Added complete and per-universe JSON backups and scoped restoration with legacy JSON support.
+- Added a one-time migration for previous installations and updated the tutorial, About screen, and setup guide.
+
+[Release notes for Beta 2.0.0](release%20notes/RELEASE_NOTES_2.0.0-beta.md).
+
 ## 1.0.1-beta — Multi-API Update
 
 - Added guest and authenticated access to the Grand Comics Database, plus Comic Vine as an alternative.

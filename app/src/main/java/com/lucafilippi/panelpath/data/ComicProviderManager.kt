@@ -42,9 +42,10 @@ internal suspend fun <T> searchInOrder(
 internal class ComicProviderManager(context: Context, private val strings: () -> Resources) {
     private val credentials = ProviderCredentials(context)
     private val store = context.getSharedPreferences("data_providers", Context.MODE_PRIVATE)
+    private val metron = MetronRepository({ credentials.read(ComicProvider.METRON) }, credentials::legacyMetronToken,
+        { credentials.configured(ComicProvider.METRON) }, strings)
     private val providers: Map<ComicProvider, ComicDataProvider> = listOf(
-        MetronRepository({ credentials.read(ComicProvider.METRON) }, credentials::legacyMetronToken,
-            { credentials.configured(ComicProvider.METRON) }, strings),
+        metron,
         GcdProvider({ if (store.getBoolean("gcdGuest", false)) null else credentials.read(ComicProvider.GCD) },
             { credentials.configured(ComicProvider.GCD) }, strings),
         ComicVineProvider({ credentials.read(ComicProvider.COMIC_VINE) },
@@ -59,6 +60,7 @@ internal class ComicProviderManager(context: Context, private val strings: () ->
     val preferences = mutablePreferences.asStateFlow()
     private val mutableConnections = MutableStateFlow(ComicProvider.entries.associateWith(::initialConnection))
     val connections = mutableConnections.asStateFlow()
+    private val metronPublishers = CatalogCache<Int?>()
     private val metronSearchSeries = CatalogCache<Page<CatalogSeries>>()
     private val metronSearchIssues = CatalogCache<Page<CatalogIssue>>()
     private val metronSeries = CatalogCache<CatalogSeries>()
@@ -128,21 +130,56 @@ internal class ComicProviderManager(context: Context, private val strings: () ->
     private fun invalidate(provider: ComicProvider) {
         providers.getValue(provider).invalidate()
         if (provider == ComicProvider.METRON) {
-            listOf(metronSearchSeries, metronSearchIssues, metronSeries, metronIssues, metronIssue).forEach { it.clear() }
+            listOf(metronPublishers, metronSearchSeries, metronSearchIssues, metronSeries, metronIssues, metronIssue).forEach { it.clear() }
             metronBackoff.value = null
             metronFailures.value = 0
         }
     }
 
-    suspend fun searchSeries(q: String, page: Int, provider: ComicProvider?, pinned: ComicProvider?) =
+    suspend fun searchSeries(q: String, page: Int, provider: ComicProvider?, pinned: ComicProvider?, universe: Universe) =
         search(provider, pinned) { type, api ->
-            call(type, metronSearchSeries, "$page/$q") { api.series(q, page) }
+            val result = call(type, metronSearchSeries, "$universe/$page/$q") {
+                if (type == ComicProvider.METRON) metron.series(q, page, universe, publisherId(universe))
+                else api.series(q, page)
+            }
+            if (result is ApiResult.Success) ApiResult.Success(result.value.copy(
+                results = result.value.results.filter { publisherUniverse(it.publisher?.name) == universe }
+            )) else result
         }
 
-    suspend fun searchIssues(q: String, page: Int, provider: ComicProvider?, pinned: ComicProvider?) =
+    suspend fun searchIssues(q: String, page: Int, provider: ComicProvider?, pinned: ComicProvider?, universe: Universe) =
         search(provider, pinned) { type, api ->
-            call(type, metronSearchIssues, "$page/$q") { api.searchIssues(q, page) }
+            val result = call(type, metronSearchIssues, "$universe/$page/$q") {
+                if (type == ComicProvider.METRON) metron.searchIssues(q, page, universe, publisherId(universe))
+                else api.searchIssues(q, page)
+            }
+            scopeIssues(result, universe)
         }
+
+    private suspend fun publisherId(universe: Universe): Int? =
+        (call(ComicProvider.METRON, metronPublishers, universe.name) { metron.publisherId(universe) }
+            as? ApiResult.Success)?.value
+
+    private suspend fun scopeIssues(
+        result: ApiResult<Page<CatalogIssue>>, universe: Universe, parent: CatalogSeries? = null
+    ): ApiResult<Page<CatalogIssue>> {
+        if (result !is ApiResult.Success) return result
+        val parents = mutableMapOf<Int, CatalogSeries?>()
+        val issues = result.value.results.mapNotNull { row ->
+            val seriesId = row.series?.id
+            val series = if (parent?.id == seriesId) parent else null
+            val enriched = if (series != null) row.withPublisher(series) else if (
+                row.publisher == null && row.series?.publisher == null && seriesId != null
+            ) {
+                val resolved = parents.getOrPut(seriesId) {
+                    (seriesDetail(seriesId, universe) as? ApiResult.Success)?.value
+                }
+                if (resolved == null) row else row.withPublisher(resolved)
+            } else row
+            enriched.takeIf { it.belongsTo(universe) }
+        }
+        return ApiResult.Success(result.value.copy(results = issues))
+    }
 
     private suspend fun <T> search(
         selection: ComicProvider?, pinned: ComicProvider?, fetch: suspend (ComicProvider, ComicDataProvider) -> ApiResult<T>
@@ -155,14 +192,30 @@ internal class ComicProviderManager(context: Context, private val strings: () ->
             ?: CatalogSearchResult(null, strings().providerFailure(ProviderError.MISSING_CREDENTIALS))
     }
 
-    suspend fun seriesDetail(key: Int): ApiResult<CatalogSeries> =
-        route(key) { type, api, id -> call(type, metronSeries, key.toString()) { api.seriesDetail(id) } }
+    suspend fun seriesDetail(key: Int, universe: Universe): ApiResult<CatalogSeries> {
+        val result = route(key) { type, api, id -> call(type, metronSeries, key.toString()) { api.seriesDetail(id) } }
+        return if (result is ApiResult.Success && publisherUniverse(result.value.publisher?.name) != universe)
+            strings().providerFailure(ProviderError.NOT_FOUND) else result
+    }
 
-    suspend fun issues(key: Int, page: Int): ApiResult<Page<CatalogIssue>> =
-        route(key) { type, api, id -> call(type, metronIssues, "$key/$page") { api.issues(id, page) } }
+    suspend fun issues(key: Int, page: Int, universe: Universe): ApiResult<Page<CatalogIssue>> {
+        val parent = seriesDetail(key, universe)
+        if (parent is ApiResult.Failure) return parent
+        val result = route(key) { type, api, id -> call(type, metronIssues, "$key/$page") { api.issues(id, page) } }
+        return scopeIssues(result, universe, (parent as ApiResult.Success).value)
+    }
 
-    suspend fun issue(key: Int): ApiResult<CatalogIssue> =
-        route(key) { type, api, id -> call(type, metronIssue, key.toString()) { api.issue(id) } }
+    suspend fun issue(key: Int, universe: Universe): ApiResult<CatalogIssue> {
+        val result = route(key) { type, api, id -> call(type, metronIssue, key.toString()) { api.issue(id) } }
+        if (result is ApiResult.Failure) return result
+        val matches = scopeIssues(ApiResult.Success(Page(results = listOf((result as ApiResult.Success).value))), universe)
+        return (matches as? ApiResult.Success)?.value?.results?.firstOrNull()?.let { ApiResult.Success(it) }
+            ?: strings().providerFailure(ProviderError.NOT_FOUND)
+    }
+
+    private fun CatalogIssue.withPublisher(parent: CatalogSeries) = copy(
+        series = series?.copy(publisher = series.publisher ?: parent.publisher)
+    )
 
     private suspend fun <T> route(key: Int, fetch: suspend (ComicProvider, ComicDataProvider, Int) -> ApiResult<T>): ApiResult<T> {
         val type = ComicProvider.fromKey(key) ?: return strings().providerFailure(ProviderError.NOT_FOUND)
@@ -174,7 +227,7 @@ internal class ComicProviderManager(context: Context, private val strings: () ->
         val now = System.currentTimeMillis()
         val revision = cache.revision()
         if (metron) {
-            cache.get(key, now)?.let { return ApiResult.Success(it) }
+            cache.get(key, now)?.let { return ApiResult.Success(it.second) }
             metronBackoff.value?.takeIf { (it.retryAt ?: 0) > now }?.let { return it }
         }
         val response = fetch()
@@ -202,7 +255,7 @@ private class CatalogCache<T> {
     private val entries = LinkedHashMap<String, Pair<Long, T>>(32, 0.75f, true)
 
     @Synchronized fun revision() = revision
-    @Synchronized fun get(key: String, now: Long) = entries[key]?.takeIf { it.first > now }?.second
+    @Synchronized fun get(key: String, now: Long) = entries[key]?.takeIf { it.first > now }
     @Synchronized fun put(revision: Int, key: String, value: T, now: Long) {
         if (this.revision != revision) return
         entries[key] = (now + 300_000) to value

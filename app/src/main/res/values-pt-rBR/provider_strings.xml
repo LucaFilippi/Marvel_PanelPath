@@ -53,6 +53,6 @@
     <string name="provider_connect_to">Conectar ao %1$s</string>
     <string name="provider_later">Configurar depois</string>
     <string name="provider_possible_duplicate">Edição salva separadamente. Há uma edição parecida na sua biblioteca.</string>
-    <string name="provider_issue_search_hint">Inclua o número da edição para refinar a busca, por exemplo Amazing Spider-Man #1.</string>
+    <string name="provider_issue_search_hint">Inclua o número da edição para refinar a busca (por exemplo, Título da série #1).</string>
     <string name="provider_tutorial_search">Digite um título para encontrar quadrinhos e séries. No modo Automático, você pode usar o Grand Comics Database sem cadastro. Abra um resultado para salvá-lo ou consultar sua fonte.</string>
 </resources>

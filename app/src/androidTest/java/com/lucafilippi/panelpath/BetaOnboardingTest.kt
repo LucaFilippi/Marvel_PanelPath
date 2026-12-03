@@ -52,7 +52,7 @@ class BetaOnboardingTest {
     @Test
     fun guidedStepsOpenExpectedDestinationsAndSupportGoingBack() {
         val destinations = generateSequence(TutorialStep.WELCOME) { it.next() }.map { it.route }.toList()
-        assertEquals(listOf("home", "library", "search", "library", "sagas", "dashboard", "backup", "home"), destinations)
+        assertEquals(listOf("home", "home", "library", "search", "library", "sagas", "dashboard", "backup", "home"), destinations)
         assertEquals(TutorialStep.BACKUP, TutorialStep.COMPLETE.previous())
         assertNull(TutorialStep.WELCOME.previous())
         assertNull(TutorialStep.COMPLETE.next())

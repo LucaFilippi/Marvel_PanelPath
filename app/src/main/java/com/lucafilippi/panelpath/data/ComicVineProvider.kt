@@ -116,15 +116,14 @@ internal class ComicVineProvider(
     }
 }
 
-private val marvelPublishers = setOf("marvel", "marvel comics", "marvel uk", "marvel knights", "marvel max",
-    "marvel comics group", "timely comics", "epic comics")
-
 internal fun vineSeries(row: JsonObject): CatalogSeries? {
     val id = row.int("id")?.takeIf { it in 1..Int.MAX_VALUE / 2 } ?: return null
     val publisher = row.obj("publisher") ?: return null
-    val name = publisher.text("name")?.takeIf { it.lowercase() in marvelPublishers } ?: return null
+    val publisherId = publisher.int("id") ?: 0
+    val name = publisher.text("name")?.takeIf { publisherUniverse(it) != null }
+        ?: if (publisherId == 10 && publisher.text("name").isNullOrBlank()) "DC Comics" else return null
     return CatalogSeries(ComicProvider.COMIC_VINE.key(id), row.text("name"), row.int("start_year"),
-        CatalogPublisher(publisher.int("id") ?: 0, name), row.int("count_of_issues"),
+        CatalogPublisher(publisherId, name), row.int("count_of_issues"),
         row.text("deck") ?: row.text("description")?.plainText(), image = vineCover(row), links = CatalogLinks(comicVine = id))
 }
 
