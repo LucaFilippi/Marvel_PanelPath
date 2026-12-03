@@ -65,7 +65,8 @@ data class CatalogSeries(
 )
 data class CatalogIssueSeries(
     val id: Int = 0, val name: String? = null, val publisher: CatalogPublisher? = null,
-    val volume: Int? = null, val yearBegan: Int? = null
+    val volume: Int? = null,
+    @com.google.gson.annotations.SerializedName(value = "year_began", alternate = ["yearBegan"]) val yearBegan: Int? = null
 )
 data class CatalogIssue(
     val id: Int, val series: CatalogIssueSeries? = null, val number: String? = null,

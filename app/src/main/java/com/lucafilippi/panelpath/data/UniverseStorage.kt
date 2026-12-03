@@ -1,0 +1,142 @@
+package com.lucafilippi.panelpath.data
+
+import android.content.Context
+import android.util.AtomicFile
+import java.io.File
+import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+internal class UniverseStorage(
+    private val context: Context,
+    private val version: String,
+    private val databases: (Universe) -> PanelDatabase = { PanelDatabase.get(context, it) },
+    private val legacyName: String = PanelDatabase.LEGACY_NAME,
+    stateDirectory: File = context.filesDir
+) {
+    private val initialized = AtomicFile(File(stateDirectory, "universe-storage-initialized"))
+    private val pending = AtomicFile(File(stateDirectory, "pending-universe-import.json"))
+
+    fun database(universe: Universe) = databases(universe)
+
+    private fun repository(universe: Universe) = BackupRepository(database(universe), version)
+
+    suspend fun initialize() = withContext(Dispatchers.IO) {
+        operations.withLock {
+            if (!initialized.baseFile.exists()) migrateLegacy()
+            if (pending.baseFile.exists()) {
+                val (data, replace) = pending.openRead().use { input ->
+                    val mode = input.read()
+                    check(mode == 0 || mode == 1)
+                    readUniverseBackup(input) to (mode == 1)
+                }
+                applyImport(data, replace)
+                pending.delete()
+            }
+        }
+    }
+
+    private suspend fun migrateLegacy() {
+        if (context.getDatabasePath(legacyName).exists()) {
+            val legacy = PanelDatabase.open(context, legacyName)
+            val rows = try {
+                AppPreferences(context, legacy).initialize()
+                BackupRepository(legacy, version).snapshot()
+            } finally {
+                legacy.close()
+            }
+            val partitions = rows.partitionLegacy()
+            Universe.entries.forEach { universe ->
+                repository(universe).replace(partitions.getValue(universe).copy(
+                    preferences = rows.preferences
+                ), restorePreferences = universe == Universe.MARVEL)
+            }
+        }
+        initialized.write { it.write(1) }
+    }
+
+    suspend fun backup(scope: Universe? = null): UniverseBackup = operations.withLock {
+        snapshot(scope?.let(::listOf) ?: Universe.entries)
+    }
+
+    private suspend fun snapshot(universes: List<Universe>): UniverseBackup {
+        val shared = database(Universe.MARVEL).backup().preferences() ?: BackupPreferences()
+        return UniverseBackup(appVersion = version, preferences = shared,
+            universes = universes.associateWith { repository(it).snapshot().copy(preferences = BackupPreferences()) })
+    }
+
+    suspend fun import(data: UniverseBackup, replace: Boolean, safetyCopy: (UniverseBackup) -> Unit) {
+        validateUniverseBackup(data)
+        operations.withLock {
+            check(!pending.baseFile.exists()) { "Restart PanelPath to finish the pending import." }
+            withContext(NonCancellable) {
+                var prepared = false
+                var dcCommitted = false
+                try {
+                    applyImport(data, replace, beforeWrite = {
+                        if (replace) safetyCopy(snapshot(data.universes.keys.toList()))
+                        if (data.universes.size > 1) {
+                            pending.write { output ->
+                                output.write(if (replace) 1 else 0)
+                                val writer = output.bufferedWriter(Charsets.UTF_8)
+                                writeUniverseBackup(data, writer)
+                                writer.flush()
+                            }
+                            prepared = true
+                        }
+                    }, afterDcCommit = { dcCommitted = true })
+                    if (prepared) pending.delete()
+                } catch (failure: Throwable) {
+                    if (prepared && !dcCommitted) pending.delete()
+                    throw failure
+                }
+            }
+        }
+    }
+
+    private suspend fun applyImport(
+        data: UniverseBackup,
+        replace: Boolean,
+        beforeWrite: suspend () -> Unit = {},
+        afterDcCommit: () -> Unit = {}
+    ) {
+        val marvel = database(Universe.MARVEL)
+        val dc = database(Universe.DC)
+        suspend fun importRows() {
+            beforeWrite()
+            data.universes.forEach { (universe, rows) ->
+                val repository = repository(universe)
+                if (replace) repository.replace(rows, restorePreferences = false)
+                else repository.import(rows, replace = false)
+            }
+            val prefs = marvel.backup().preferences()
+            if (replace || prefs?.profileId == null && data.preferences.profileId != null) {
+                marvel.backup().putPreferences(data.preferences)
+            }
+        }
+        marvel.withTransaction {
+            if (Universe.DC in data.universes) {
+                dc.withTransaction { importRows() }
+                afterDcCommit()
+            } else importRows()
+        }
+    }
+
+    private inline fun AtomicFile.write(block: (java.io.FileOutputStream) -> Unit) {
+        val output = startWrite()
+        try {
+            block(output)
+            finishWrite(output)
+        } catch (failure: Throwable) {
+            failWrite(output)
+            throw failure
+        }
+    }
+
+    private companion object {
+        val operations = Mutex()
+    }
+}

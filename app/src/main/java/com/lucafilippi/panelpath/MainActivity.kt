@@ -33,16 +33,15 @@ import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +50,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -91,13 +93,30 @@ class MainActivity : ComponentActivity() {
                 recreate()
             }
         }
+        val session = ViewModelProvider(this)[UniverseSession::class.java]
         setContent {
-            PanelTheme {
-                Surface(color = PanelPalette.background) {
-                    if (currentLanguage == null) {
-                        LanguageWelcome(PanelLanguage.suggested(resources.configuration.locales[0]), ::selectLanguage)
-                    } else {
-                        PanelPathApp(beta, currentLanguage, ::selectLanguage)
+            val active by session.active.collectAsStateWithLifecycle()
+            val storageStatus by session.storageStatus.collectAsStateWithLifecycle()
+            val state = rememberSaveableStateHolder()
+            PanelTheme(active) {
+                Surface(color = PanelPalette.background, modifier = Modifier.fillMaxSize()) {
+                    when {
+                        currentLanguage == null ->
+                            LanguageWelcome(PanelLanguage.suggested(resources.configuration.locales[0]), ::selectLanguage)
+                        active == null || storageStatus != StorageStatus.READY ->
+                            UniversePicker(storageStatus, session::initialize, session::select)
+                        else -> {
+                            val universe = checkNotNull(active)
+                            state.SaveableStateProvider(universe.name) {
+                                val vm: PanelViewModel = viewModel(
+                                    key = universe.name,
+                                    factory = viewModelFactory { initializer {
+                                        PanelViewModel(application, universe, session.storage, session.catalog)
+                                    } }
+                                )
+                                PanelPathApp(beta, currentLanguage, ::selectLanguage, vm, session::select)
+                            }
+                        }
                     }
                 }
             }
@@ -107,27 +126,32 @@ class MainActivity : ComponentActivity() {
 
 enum class MembershipMode { ALL, SELECTED, RANGE }
 
-class PanelViewModel(app: Application) : AndroidViewModel(app) {
+internal class PanelViewModel(
+    app: Application,
+    val universe: Universe,
+    storage: UniverseStorage,
+    private val catalog: ComicProviderManager
+) : AndroidViewModel(app) {
     private fun uiResources(): Resources {
         val context = getApplication<Application>()
         val language = BetaPreferences(context).language ?: PanelLanguage.ENGLISH
         return context.withPanelLanguage(language).resources
     }
-    private val appDb = PanelDatabase.get(app)
-    private val preferences = AppPreferences(app, appDb)
+    private val appDb = storage.database(universe)
+    private val preferences = AppPreferences(app, storage.database(Universe.MARVEL))
     val libraryPreferences = preferences.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BackupPreferences())
-    val backupFiles = BackupFiles(app, BackupRepository(appDb, BuildConfig.VERSION_NAME))
+    val backupFiles = BackupFiles(app, storage, universe)
     fun updateLibraryPreferences(transform: (BackupPreferences) -> BackupPreferences) = viewModelScope.launch { preferences.update(transform) }
     suspend fun initializeBackupPreferences() = preferences.initialize()
     val metadataProgress = MutableStateFlow<MetadataProgress?>(null)
-    private val library = LibraryRepository(PanelDatabase.get(app).issues(), PanelDatabase.get(app))
-    private val sagaRepo = SagaRepository(PanelDatabase.get(app))
-    private val readingLog = ReadingLogRepository(PanelDatabase.get(app))
+    private val library = LibraryRepository(appDb.issues(), appDb)
+    private val sagaRepo = SagaRepository(appDb)
+    private val readingLog = ReadingLogRepository(appDb)
     val readingEvents = readingLog.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val readingGoals = readingLog.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     fun recordReadings(issueIds: List<String>, date: java.time.LocalDate, time: java.time.LocalTime?, requestId: String, onDone: () -> Unit) = viewModelScope.launch {
         try {
-            PanelDatabase.get(getApplication()).withTransaction {
+            appDb.withTransaction {
                 issueIds.distinct().forEach { readingLog.record(it, date, time, "$requestId:$it") }
             }
         } catch (e: IllegalArgumentException) { message.value = readingError(e) }
@@ -144,16 +168,15 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         try { readingLog.saveGoal(goal); onDone() } catch (e: IllegalArgumentException) { message.value = uiResources().getString(R.string.goal_validation_error) }
     }
     private fun readingError(error: IllegalArgumentException) = uiResources().getString(when (error.message) {
-        "A leitura não pode estar no futuro." -> R.string.future_reading_error
-        "Quadrinho não encontrado." -> R.string.missing_reading_issue_error
+        "A leitura nÃƒÂ£o pode estar no futuro." -> R.string.future_reading_error
+        "Quadrinho nÃƒÂ£o encontrado." -> R.string.missing_reading_issue_error
         else -> R.string.reading_validation_error
     })
 
     fun deleteReadingGoal(id: String) = viewModelScope.launch { readingLog.deleteGoal(id) }
-    private val catalog = ComicProviderManager(app, ::uiResources)
     internal val providerPreferences = catalog.preferences
     internal val providerConnections = catalog.connections
-    private val metadataRepair = MetadataRepair(appDb, catalog::seriesDetail, catalog::issue)
+    private val metadataRepair = MetadataRepair(appDb, { catalog.seriesDetail(it, universe) }, { catalog.issue(it, universe) })
     val profile = preferences.values.map { value ->
         value.profileId?.let { LocalProfile(it, value.profileName.orEmpty(), value.profileCreated ?: 0) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -276,7 +299,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     fun queueIssue(issue: SavedIssue) = viewModelScope.launch { library.queue(issue) }
     fun unqueueIssue(issue: SavedIssue) { bulkAction(listOf(issue), "Remove") }
     fun reorderQueue(issues: List<SavedIssue>) = viewModelScope.launch { library.reorderQueue(issues.map { it.id }) }
-    fun favoriteSeries(metronId: Int, favorite: Boolean) = viewModelScope.launch { PanelDatabase.get(getApplication()).sagas().setFavorite(metronId, favorite) }
+    fun favoriteSeries(metronId: Int, favorite: Boolean) = viewModelScope.launch { appDb.sagas().setFavorite(metronId, favorite) }
     internal fun chooseSearchProvider(provider: ComicProvider?) {
         searchProvider.value = provider
         search(searchTerm.value)
@@ -325,7 +348,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         val query = searchTerm.value.trim()
         val selection = searchProvider.value
         if (forIssues) {
-            val outcome = catalog.searchIssues(query, issueSearchPage + 1, selection, issuesProvider)
+            val outcome = catalog.searchIssues(query, issueSearchPage + 1, selection, issuesProvider, universe)
             if (epoch != searchEpoch) return
             when (val result = outcome.result) {
                 is ApiResult.Success -> {
@@ -342,7 +365,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         } else {
-            val outcome = catalog.searchSeries(query, searchPage + 1, selection, seriesProvider)
+            val outcome = catalog.searchSeries(query, searchPage + 1, selection, seriesProvider, universe)
             if (epoch != searchEpoch) return
             when (val result = outcome.result) {
                 is ApiResult.Success -> {
@@ -377,7 +400,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         seriesBusy.value = true
         seriesJob = viewModelScope.launch {
             try {
-                when (val result = catalog.seriesDetail(id)) {
+                when (val result = catalog.seriesDetail(id, universe)) {
                     is ApiResult.Success -> {
                         selectedSeries.value = result.value
                         sagaRepo.fillSeriesMetadata(result.value)
@@ -402,7 +425,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchIssuePage(id: Int) {
-        when (val result = catalog.issues(id, issuePage + 1)) {
+        when (val result = catalog.issues(id, issuePage + 1, universe)) {
             is ApiResult.Success -> {
                 issuePage++
                 seriesIssues.value = (seriesIssues.value + result.value.results).distinctBy { it.id }
@@ -422,7 +445,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         issueJob = viewModelScope.launch {
             issueBusy.value = true
             try {
-                when (val result = catalog.issue(id)) {
+                when (val result = catalog.issue(id, universe)) {
                     is ApiResult.Success -> selectedIssue.value = result.value
                     is ApiResult.Failure -> issueFailure.value = result.message
                 }
@@ -432,7 +455,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveCatalogIssue(issue: CatalogIssue, onDone: () -> Unit) = viewModelScope.launch {
         val details = if (ComicProvider.fromKey(issue.id) == ComicProvider.GCD && issue.coverDate == null) {
-            (catalog.issue(issue.id) as? ApiResult.Success)?.value ?: issue
+            (catalog.issue(issue.id, universe) as? ApiResult.Success)?.value ?: issue
         } else issue
         val duplicate = issues.value.any { !it.matchesCatalogId(details.id) && it.looksLike(details) }
         val saved = library.ensureRemote(details, true)
@@ -475,7 +498,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                     var page = 1
                     while (true) {
                         currentCoroutineContext().ensureActive()
-                        when (val result = catalog.issues(dto.id, page)) {
+                        when (val result = catalog.issues(dto.id, page, universe)) {
                             is ApiResult.Failure -> { message.value = uiResources().getString(R.string.ui_saga_import_stopped, result.message); return@launch }
                             is ApiResult.Success -> {
                                 gathered += result.value.results
@@ -511,7 +534,8 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     beta: BetaPreferences,
     language: PanelLanguage,
     onLanguage: (PanelLanguage) -> Unit,
-    vm: PanelViewModel = viewModel()
+    vm: PanelViewModel,
+    onUniverse: (Universe) -> Unit
 ) {
     val strings = LocalContext.current.resources
     val profile by vm.profile.collectAsStateWithLifecycle()
@@ -642,7 +666,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     composable("settings") {
                         SettingsV2Screen(vm, { nav.navigate("backup") }, { nav.navigate("providers") }, language, onLanguage,
-                            onTutorial = { tutorial = TutorialStep.WELCOME }, onBack = { nav.popBackStack() })
+                            onTutorial = { tutorial = TutorialStep.WELCOME }, onUniverse = onUniverse, onBack = { nav.popBackStack() })
                     }
                 }
                 if (step != null) Box(
@@ -666,8 +690,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     var name by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Image(painterResource(R.drawable.panelpath_logo), contentDescription = null,
-            modifier = Modifier.size(128.dp).align(Alignment.CenterHorizontally), contentScale = ContentScale.Fit)
+        PanelLogo(Modifier.size(128.dp).align(Alignment.CenterHorizontally), vm.universe)
         Text(stringResource(R.string.ui_start_your_journey), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.provider_welcome), color = PanelPalette.muted)
         OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.ui_profile_name)) },
@@ -716,7 +739,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
             CoverArt(image, title, Modifier.size(58.dp, 84.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title.displayIssueTitle(strings), style = MaterialTheme.typography.titleMedium)
-                val context = listOfNotNull(series.validTitle(), number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
+                val context = listOfNotNull(series.validTitle(), number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" Ã‚Â· ")
                 if (context.isNotEmpty()) Text(context, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                 Text(subtitle, color = if (subtitle == ReadingStatus.COMPLETED.label()) PanelPalette.success else PanelPalette.accent,
                     style = MaterialTheme.typography.labelMedium)
@@ -775,7 +798,7 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         issue.image?.let { AsyncImage(it, strings.getString(R.string.ui_cover), Modifier.height(240.dp).fillMaxWidth()) }
         Text(issue.title, style = MaterialTheme.typography.headlineMedium)
-        Text(listOf(issue.series, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.year?.toString()).filterNotNull().joinToString(" · "))
+        Text(listOf(issue.series, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.year?.toString()).filterNotNull().joinToString(" Ã‚Â· "))
         issue.description?.let { Text(it) }; issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it)) }
         Text(strings.getString(R.string.ui_source, issue.source.displayName(strings)))
         StatusPicker(issue.status) { vm.setStatus(issue, it) }

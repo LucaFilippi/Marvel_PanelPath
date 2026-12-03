@@ -114,11 +114,19 @@ abstract class PanelDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE saved_series ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
             }
         }
-        @Volatile private var instance: PanelDatabase? = null
-        fun get(context: Context): PanelDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext, PanelDatabase::class.java, "panelpath.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6).build().also { instance = it }
+        internal const val LEGACY_NAME = "panelpath.db"
+        private val instances = mutableMapOf<Universe, PanelDatabase>()
+
+        fun get(context: Context, universe: Universe = Universe.MARVEL): PanelDatabase = synchronized(instances) {
+            instances.getOrPut(universe) {
+                open(context, "panelpath-${universe.name.lowercase(java.util.Locale.ROOT)}.db")
+            }
         }
+
+        internal fun open(context: Context, name: String): PanelDatabase =
+            Room.databaseBuilder(context.applicationContext, PanelDatabase::class.java, name)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4,
+                    BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6).build()
     }
 }
 

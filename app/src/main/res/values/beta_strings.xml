@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">PanelPath</string>
     <string name="language">Language</string>
-    <string name="language_welcome">Choose your language to start organizing and tracking your Marvel comics.</string>
+    <string name="language_welcome">Choose your language to get started.</string>
     <string name="continue_action">Continue</string>
     <string name="close_action">Close</string>
     <string name="tutorial_help">Help &amp; Tutorial</string>
@@ -13,7 +13,7 @@
     <string name="tutorial_next">Next</string>
     <string name="tutorial_start">Start using PanelPath</string>
     <string name="tutorial_welcome">Welcome to PanelPath</string>
-    <string name="tutorial_welcome_detail">Build a personal library and follow your Marvel comics from the first issue to the latest reread.</string>
+    <string name="tutorial_welcome_detail">Build a personal library and track your comics from the first issue to the latest reread.</string>
     <string name="tutorial_navigation">Find your way around</string>
     <string name="tutorial_navigation_detail">Use the tabs at the bottom to open your library, sagas, ratings, dashboard, or search.</string>
     <string name="tutorial_search">Find comics and series</string>
@@ -23,13 +23,13 @@
     <string name="tutorial_sagas">Build a reading order</string>
     <string name="tutorial_sagas_detail">Create a saga for an event or storyline, add issues and series, and put them in your preferred order. Open the saga to see what comes next.</string>
     <string name="tutorial_dashboard">Follow your reading activity</string>
-    <string name="tutorial_dashboard_detail">The dashboard shows your reading history, volume, and collection progress. Use Goals to set daily, weekly, or monthly targets.</string>
+    <string name="tutorial_dashboard_detail">Each universe has its own dashboard, reading statistics and daily, weekly or monthly goals.</string>
     <string name="tutorial_backup">Keep a copy of your data</string>
-    <string name="tutorial_backup_detail">Open Data &amp; Backup in Settings to export a full backup. Import a backup to merge records or restore a previous copy.</string>
+    <string name="tutorial_backup_detail">Back up the entire app or one universe. Configure shared API access under Data Providers in Settings.</string>
     <string name="tutorial_complete">Ready to read</string>
     <string name="tutorial_complete_detail">Start with a comic in your library or use Search to find one. You can restart the tutorial from Settings anytime.</string>
-    <string name="beta_version">PanelPath — Beta 1.0.1</string>
-    <string name="beta_details">This public beta adds multiple data providers. Features may change during development.</string>
+    <string name="beta_version">PanelPath — Beta 2.0.0</string>
+    <string name="beta_details">Explore Marvel and DC with independent libraries, reading goals and dashboards.</string>
     <string name="want_to_read">Want to read</string>
     <string name="in_reading">Reading</string>
     <string name="favorites">Favorites</string>
@@ -56,4 +56,15 @@
     <string name="missing_reading_issue_error">Comic not found.</string>
     <string name="reading_validation_error">Check the reading details and try again.</string>
     <string name="goal_validation_error">Check the goal name, target, and deadline.</string>
+    <string name="choose_universe">Which universe do you want to explore?</string>
+    <string name="panelpath_tagline">Your comics. Your universe. Your journey.</string>
+    <string name="panelpath_independent">PanelPath is an independent app for readers of Marvel and DC Comics.</string>
+    <string name="universe_card_label">%1$s Universe</string>
+    <string name="switch_universe">Switch to %1$s</string>
+    <string name="current_universe">Current universe: %1$s</string>
+    <string name="universe_load_failed">Your libraries could not be opened. Try again to resume the update.</string>
+    <string name="universe_retry">Try again</string>
+    <string name="export_universe_backup">Export %1$s backup (JSON)</string>
+    <string name="tutorial_universes">Marvel and DC</string>
+    <string name="tutorial_universes_detail">Choose a universe when you open PanelPath. Switch in Settings to open its own library, sagas and reading history.</string>
 </resources>

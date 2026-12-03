@@ -150,6 +150,7 @@ import java.util.UUID
     line: Boolean = false,
     tint: Color = PanelPalette.accent
 ) {
+    val palette = PanelPalette
     Canvas(Modifier.fillMaxWidth().height(114.dp)) {
         val inset = 6.dp.toPx()
         val bottom = size.height - inset
@@ -157,13 +158,13 @@ import java.util.UUID
         fun y(value: Float) = bottom - value.coerceIn(0f, 1f) * plotHeight
         for (tick in 0..4) {
             val gridY = y(tick / 4f)
-            drawLine(PanelPalette.border, Offset(0f, gridY), Offset(size.width, gridY), 1.dp.toPx())
+            drawLine(palette.border, Offset(0f, gridY), Offset(size.width, gridY), 1.dp.toPx())
         }
         val center = Offset(size.width / 2, y(fraction))
         if (line) {
             previous?.let { drawLine(tint, Offset(0f, (y(it) + center.y) / 2), center, 2.dp.toPx(), StrokeCap.Round) }
             next?.let { drawLine(tint, center, Offset(size.width, (y(it) + center.y) / 2), 2.dp.toPx(), StrokeCap.Round) }
-            drawCircle(PanelPalette.ink, 3.dp.toPx(), center)
+            drawCircle(palette.ink, 3.dp.toPx(), center)
         } else if (center.y < bottom) {
             val barWidth = minOf(26.dp.toPx(), size.width / 2)
             drawRoundRect(
@@ -233,7 +234,7 @@ import java.util.UUID
             val issue = issues[event.issueId]
             Column {
                 if (issue != null) IssueCard(issue.title, issue.series, issue.number, issue.image,
-                    "${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} · ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}") { onIssue(issue.id) }
+                    "${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} Â· ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}") { onIssue(issue.id) }
                 FlowRow {
                     TextButton(onClick = { editing = event }) { Text(if (event.readDate == null) strings.getString(R.string.ui_add_date) else strings.getString(R.string.ui_edit_date)) }
                     TextButton(onClick = { deleting = event }) { Text(strings.getString(R.string.ui_delete_entry)) }

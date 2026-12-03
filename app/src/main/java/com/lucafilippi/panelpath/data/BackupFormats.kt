@@ -8,7 +8,33 @@ private val backupJson = GsonBuilder().serializeNulls().disableHtmlEscaping().cr
 
 fun writeBackup(data: PanelBackup, output: Writer) = backupJson.toJson(data, output)
 
-fun readBackup(input: InputStream): PanelBackup {
+fun readBackup(input: InputStream): PanelBackup = parseRows(readBackupRoot(input))
+
+internal fun writeUniverseBackup(data: UniverseBackup, output: Writer) = backupJson.toJson(data, output)
+
+internal fun readUniverseBackup(input: InputStream): UniverseBackup {
+    val root = readBackupRoot(input)
+    if (root.get("schemaVersion")?.asString != "3") {
+        val legacy = parseRows(root)
+        return UniverseBackup(appVersion = legacy.appVersion, exportedAt = legacy.exportedAt,
+            preferences = legacy.preferences, universes = legacy.partitionLegacy(includeEmptyDc = false))
+    }
+    val partitions = root.getAsJsonObject("universes")
+    val shared = root.getAsJsonObject("preferences")
+    val data = UniverseBackup(
+        format = root.get("format").asString,
+        appVersion = root.get("appVersion").asString,
+        exportedAt = root.get("exportedAt").asString,
+        preferences = backupJson.fromJson(shared, BackupPreferences::class.java),
+        universes = partitions.entrySet().associate { (key, value) ->
+            Universe.valueOf(key) to parseRows(value.asJsonObject.deepCopy().apply { add("preferences", shared) })
+                .copy(preferences = BackupPreferences())
+        }
+    )
+    return data.also(::validateUniverseBackup)
+}
+
+private fun readBackupRoot(input: InputStream): JsonObject {
     // Limit import memory and reject missing fields (Gson otherwise defaults absent numbers to zero).
     val limit = 64 * 1024 * 1024
     val bytes = ByteArrayOutputStream()
@@ -23,6 +49,10 @@ fun readBackup(input: InputStream): PanelBackup {
         Charsets.UTF_8.newDecoder()))
     val root = backupJson.getAdapter(JsonElement::class.java).read(reader).asJsonObject
     require(reader.peek() == com.google.gson.stream.JsonToken.END_DOCUMENT) { "Unexpected data after the backup." }
+    return root
+}
+
+private fun parseRows(root: JsonObject): PanelBackup {
     require(root.get("format")?.asString == "PanelPath" && root.get("schemaVersion")?.asString in setOf("1", "2")) { "Unsupported PanelPath backup format." }
     val required = mapOf(
         "issues" to "id source title series number status addedAt modifiedAt inLibrary queued queuePosition",

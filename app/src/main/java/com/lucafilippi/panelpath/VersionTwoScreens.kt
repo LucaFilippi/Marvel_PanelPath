@@ -175,7 +175,7 @@ import com.lucafilippi.panelpath.data.*
             CoverArt(series.image, series.title, Modifier.fillMaxWidth().aspectRatio(.68f))
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(series.title.displaySeriesTitle(strings), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                listOfNotNull(series.year?.toString(), series.volume?.let { "Vol. $it" }).joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
+                listOfNotNull(series.year?.toString(), series.volume?.let { "Vol. $it" }).joinToString(" Â· ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = onFavorite, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (series.favorite) strings.getString(R.string.ui_favorite) else strings.getString(R.string.ui_favorite_328d0), color = if (series.favorite) PanelPalette.accent else PanelPalette.muted) }
                     TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(strings.getString(R.string.ui_open)) }
@@ -194,7 +194,7 @@ import com.lucafilippi.panelpath.data.*
             CoverArt(issue.image, issue.title, Modifier.fillMaxWidth().aspectRatio(.68f))
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(issue.title.displayIssueTitle(strings), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val edition = listOfNotNull(issue.volume?.let { "Vol. $it" }, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
+                val edition = listOfNotNull(issue.volume?.let { "Vol. $it" }, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" Â· ")
                 if (edition.isNotEmpty()) Text(edition, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                 Text(issue.status.label(), color = if (issue.status == ReadingStatus.COMPLETED) PanelPalette.success else PanelPalette.muted,
                     style = MaterialTheme.typography.labelMedium)
@@ -321,6 +321,7 @@ import com.lucafilippi.panelpath.data.*
     language: PanelLanguage,
     onLanguage: (PanelLanguage) -> Unit,
     onTutorial: () -> Unit,
+    onUniverse: (Universe) -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalContext.current.resources
@@ -361,6 +362,10 @@ import com.lucafilippi.panelpath.data.*
         SettingsTitle(strings.getString(R.string.ui_preferences))
         Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
             Column(Modifier.padding(horizontal = 16.dp)) {
+                val other = Universe.entries.first { it != vm.universe }
+                SettingsRow(stringResource(R.string.switch_universe, other.label),
+                    stringResource(R.string.current_universe, vm.universe.label), { onUniverse(other) })
+                HorizontalDivider(color = PanelPalette.border)
                 SettingsRow(stringResource(R.string.language), language.label, { showLanguage = true })
                 HorizontalDivider(color = PanelPalette.border)
                 SettingsRow(strings.getString(R.string.ui_appearance), strings.getString(R.string.ui_dark), { info = strings.getString(R.string.ui_appearance) to strings.getString(R.string.ui_panelpath_currently_uses_the_dark_theme_shown_here) }, icon = Icons.Outlined.DarkMode)
@@ -399,6 +404,10 @@ import com.lucafilippi.panelpath.data.*
             Column(Modifier.padding(horizontal = 16.dp)) {
                 SettingsRow(strings.getString(R.string.ui_about_panelpath), onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/LucaFilippi/Marvel_PanelPath"))) }, icon = Icons.Outlined.Info)
                 HorizontalDivider(color = PanelPalette.border)
+                Text(stringResource(R.string.panelpath_tagline), Modifier.padding(vertical = 12.dp),
+                    color = PanelPalette.muted)
+                Text(stringResource(R.string.panelpath_independent), Modifier.padding(bottom = 12.dp),
+                    color = PanelPalette.muted)
                 SettingsRow(stringResource(R.string.provider_licenses), onClick = onProviders)
                 HorizontalDivider(color = PanelPalette.border)
                 val version = stringResource(R.string.beta_version)
@@ -520,7 +529,7 @@ import com.lucafilippi.panelpath.data.*
     if (choosingSaga) SagaPickerDialog(vm, { vm.addIssueToSaga(it, issue); choosingSaga = false }, { choosingSaga = false })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ComicHero(issue.title.displayIssueTitle(strings), issue.image, listOfNotNull(issue.series.takeIf { it.isNotBlank() },
-            issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.volume?.let { "Vol. $it" }, issue.year?.toString()).joinToString(" · "))
+            issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.volume?.let { "Vol. $it" }, issue.year?.toString()).joinToString(" Â· "))
         AnalyticsCard(strings.getString(R.string.ui_reading_status)) { StatusPicker(issue.status, showLabel = false) { vm.setStatus(issue, it) } }
         AnalyticsCard(strings.getString(R.string.ui_comic_details)) {
             issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it), color = PanelPalette.muted) }
@@ -556,7 +565,7 @@ import com.lucafilippi.panelpath.data.*
         if (failure != null) PanelNotice(failure.orEmpty())
         data?.let { issue ->
             ComicHero(issue.officialTitle().displayIssueTitle(strings), issue.image, listOfNotNull(issue.series?.name,
-                issue.number?.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · "))
+                issue.number?.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" Â· "))
             val canonical = issues.find { it.metronId == issue.id } ?: issues.singleOrNull { it.matchesCatalogId(issue.id) }
             if (canonical?.inLibrary != true) Button(onClick = { vm.saveCatalogIssue(issue, onDone) }, colors = panelActionColors()) { Text(strings.getString(R.string.ui_add_to_library_84540)) }
             else Text(strings.getString(R.string.ui_saved_in_library), color = PanelPalette.success)
@@ -618,7 +627,7 @@ import com.lucafilippi.panelpath.data.*
                         androidx.compose.ui.layout.ContentScale.Fit)
                     Text(title, style = MaterialTheme.typography.headlineMedium)
                     val metadata = listOfNotNull(dto?.publisher?.name, dto?.yearBegan?.let { strings.getString(R.string.ui_started, it) },
-                        (dto?.volume ?: saved?.volume)?.let { "Vol. $it" }).joinToString(" · ")
+                        (dto?.volume ?: saved?.volume)?.let { "Vol. $it" }).joinToString(" Â· ")
                     if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.labelLarge, color = PanelPalette.muted)
                     CatalogSourceLink(id, isSeries = true)
                     dto?.desc?.let { Text(it, maxLines = 4, overflow = TextOverflow.Ellipsis) }
@@ -855,8 +864,8 @@ import com.lucafilippi.panelpath.data.*
                                     Row(Modifier.horizontalScroll(rememberScrollState())) {
                                         TextButton(onClick = { onIssue(issue.id) }) { Text(strings.getString(R.string.ui_open)) }
                                         if (issue.status != ReadingStatus.COMPLETED) TextButton(onClick = { vm.setStatus(issue, ReadingStatus.COMPLETED) }) { Text(strings.getString(R.string.ui_complete)) }
-                                        TextButton(onClick = { vm.moveTracked(member, -1) }, enabled = index > 0) { Text("↑") }
-                                        TextButton(onClick = { vm.moveTracked(member, 1) }, enabled = index < members.lastIndex) { Text("↓") }
+                                        TextButton(onClick = { vm.moveTracked(member, -1) }, enabled = index > 0) { Text("â†‘") }
+                                        TextButton(onClick = { vm.moveTracked(member, 1) }, enabled = index < members.lastIndex) { Text("â†“") }
                                     }
                                 }
                             }

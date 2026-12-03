@@ -94,7 +94,8 @@ internal fun gcdExternalId(value: String?, type: String): Int? {
 internal fun gcdSeries(row: JsonObject): CatalogSeries? {
     val id = gcdExternalId(row.text("api_url"), "series") ?: return null
     val publisher = when (gcdExternalId(row.text("publisher"), "publisher")) {
-        78 -> CatalogPublisher(78, "Marvel")
+        Universe.MARVEL.gcdPublisherId -> CatalogPublisher(78, "Marvel")
+        Universe.DC.gcdPublisherId -> CatalogPublisher(54, "DC")
         3174 -> CatalogPublisher(3174, "Marvel UK")
         else -> return null
     }
