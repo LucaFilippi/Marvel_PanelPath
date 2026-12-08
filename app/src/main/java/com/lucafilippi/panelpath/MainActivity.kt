@@ -98,9 +98,17 @@ class MainActivity : ComponentActivity() {
             val active by session.active.collectAsStateWithLifecycle()
             val storageStatus by session.storageStatus.collectAsStateWithLifecycle()
             val state = rememberSaveableStateHolder()
+            var showSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
+            LaunchedEffect(showSplash) {
+                if (showSplash) {
+                    delay(1400)
+                    showSplash = false
+                }
+            }
             PanelTheme(active) {
                 Surface(color = PanelPalette.background, modifier = Modifier.fillMaxSize()) {
                     when {
+                        showSplash -> PanelBrandSplash(active)
                         currentLanguage == null ->
                             LanguageWelcome(PanelLanguage.suggested(resources.configuration.locales[0]), ::selectLanguage)
                         active == null || storageStatus != StorageStatus.READY ->

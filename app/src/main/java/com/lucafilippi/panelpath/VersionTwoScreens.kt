@@ -404,18 +404,24 @@ import com.lucafilippi.panelpath.data.*
             Column(Modifier.padding(horizontal = 16.dp)) {
                 SettingsRow(strings.getString(R.string.ui_about_panelpath), onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/LucaFilippi/Marvel_PanelPath"))) }, icon = Icons.Outlined.Info)
                 HorizontalDivider(color = PanelPalette.border)
-                Text(stringResource(R.string.panelpath_tagline), Modifier.padding(vertical = 12.dp),
-                    color = PanelPalette.muted)
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    PanelBrandIdentity(vm.universe)
+                    MosaikCredit()
+                }
                 Text(stringResource(R.string.panelpath_independent), Modifier.padding(bottom = 12.dp),
                     color = PanelPalette.muted)
                 SettingsRow(stringResource(R.string.provider_licenses), onClick = onProviders)
                 HorizontalDivider(color = PanelPalette.border)
-                val version = stringResource(R.string.beta_version)
-                val betaDetails = stringResource(R.string.beta_details)
+                val version = stringResource(R.string.beta_version, BuildConfig.VERSION_NAME)
+                val betaDetails = stringResource(R.string.brand_release_name)
                 SettingsRow(strings.getString(R.string.ui_version), version, { info = version to betaDetails })
             }
         }
-        Text(strings.getString(R.string.ui_made_for_comic_readers), Modifier.fillMaxWidth().padding(vertical = 28.dp), color = PanelPalette.muted, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        MosaikCredit(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 28.dp))
     }
     if (showLanguage) AlertDialog(
         onDismissRequest = { showLanguage = false },

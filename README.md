@@ -1,24 +1,24 @@
 # PanelPath
 
-**Your comics. Your universe. Your journey.** PanelPath is a free, open-source Android app for organizing and tracking Marvel and DC comics. Beta 2.0.0 gives each publisher its own library, dashboard, history, sagas, ratings, and reading goals. PanelPath is an independent project. [Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.0.0-beta).
+**Your universe. Your journey.** PanelPath is a free, open-source Android app developed by MOSAIK for organizing and tracking Marvel and DC comics. Each publisher has its own library, dashboard, history, sagas, ratings, and reading goals. [Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.1.0-beta).
 
 ## Install on Android
 
-Current version: **Beta 2.0.0**.
+Current version: **2.1.0-beta — MOSAIK Brand Identity**.
 
-1. Download the signed APK from [Beta 2.0.0](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.0.0-beta) on a device running Android 8.0 or newer.
-2. Open the APK and follow Android's installation prompts. Install over the official Beta 1.0.0 or 1.0.1 without uninstalling to carry over your library, settings, and credentials.
+1. Download the signed APK from [Beta 2.1.0](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.1.0-beta) on a device running Android 8.0 or newer.
+2. Open the APK and follow Android's installation prompts. Install over the previous official beta to carry over your library, settings, and credentials.
 3. On a new installation, confirm your language, choose Marvel or DC, and follow or skip the tutorial. Use **Settings** to switch universes, change your language, or restart the tutorial. Choose **Start without an external account** for guest search.
 
 Use [GitHub Issues](https://github.com/LucaFilippi/Marvel_PanelPath/issues) for bugs and suggestions.
 
 ## Português (Brasil)
 
-Versão atual: **Beta 2.0.0**.
+Versão atual: **2.1.0-beta — MOSAIK Brand Identity**.
 
-**Seus quadrinhos. Seu universo. Sua jornada.** O PanelPath é um aplicativo Android gratuito, independente e de código aberto. Na Beta 2.0.0, Marvel e DC têm bibliotecas, históricos, sagas, avaliações, painéis e metas próprios. A interface está disponível em português do Brasil e inglês.
+**Seu universo. Sua jornada.** O PanelPath é um aplicativo Android gratuito e de código aberto, desenvolvido pela MOSAIK. Marvel e DC têm bibliotecas, históricos, sagas, avaliações, painéis e metas próprios. A interface está disponível em português do Brasil e inglês.
 
-1. Baixe o APK assinado da [Beta 2.0.0](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.0.0-beta) no Android 8.0 ou mais recente. Para atualizar a Beta 1.0.0 ou 1.0.1 oficial, instale por cima para manter seus dados e configurações.
+1. Baixe o APK assinado da [Beta 2.1.0](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.1.0-beta) no Android 8.0 ou mais recente. Para atualizar a beta oficial anterior, instale por cima para manter seus dados e configurações.
 2. Em uma instalação nova, confirme o idioma, escolha Marvel ou DC e siga ou pule o tutorial. Troque de universo pelas **Configurações**. Você também pode reabrir o tutorial nessa tela.
 3. Busque edições no Metron, GCD ou Comic Vine, ou cadastre-as manualmente. A biblioteca, o histórico e as metas funcionam off-line.
 
