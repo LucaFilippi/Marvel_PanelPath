@@ -1,0 +1,33 @@
+<resources>
+    <string name="updates_title">Atualizações</string>
+    <string name="updates_intro">Confira as versões oficiais do PanelPath no GitHub.</string>
+    <string name="updates_installed">Versão instalada</string>
+    <string name="updates_latest">Última versão disponível</string>
+    <string name="updates_channel">Canal de distribuição</string>
+    <string name="updates_last_checked">Última verificação</string>
+    <string name="updates_unknown">Não verificada</string>
+    <string name="updates_never">Nunca</string>
+    <string name="updates_waiting">Aguardando verificação.</string>
+    <string name="updates_checking">Verificando atualizações…</string>
+    <string name="updates_current">O PanelPath está atualizado.</string>
+    <string name="updates_available">Uma nova versão está disponível.</string>
+    <string name="updates_no_apk">Uma nova versão está disponível, mas seu APK ainda não está disponível para download.</string>
+    <string name="updates_connection_error">Falha de conexão. Verifique sua conexão com a internet e tente novamente.</string>
+    <string name="updates_github_error">Não foi possível consultar as versões no GitHub. Tente novamente mais tarde.</string>
+    <string name="updates_rate_limit">Limite de consultas ao GitHub atingido. Aguarde antes de verificar novamente.</string>
+    <string name="updates_retry_at">Tente novamente após %1$s.</string>
+    <string name="updates_check">Verificar atualizações</string>
+    <string name="updates_changelog">Novidades da versão</string>
+    <string name="updates_no_changelog">Nenhuma nota de versão disponível.</string>
+    <string name="updates_download">Baixar APK da atualização</string>
+    <string name="updates_manual_install">O download oficial do GitHub será aberto no navegador. Confirme a instalação manualmente no Android para manter seus dados existentes.</string>
+    <string name="updates_open_error">Não foi possível abrir o download. Instale ou ative um navegador e tente novamente.</string>
+    <string name="notifications_title">Notificações</string>
+    <string name="notifications_coming_soon">Em breve</string>
+    <string name="notifications_future">O sistema de notificações estará disponível em uma atualização futura do PanelPath.</string>
+    <string name="notifications_allow">Permitir notificações</string>
+    <string name="notifications_updates">Notificações de novas atualizações</string>
+    <string name="notifications_reminders">Lembretes de leitura</string>
+    <string name="notifications_goals">Notificações de metas de leitura</string>
+    <string name="notifications_news">Novidades do PanelPath</string>
+</resources>

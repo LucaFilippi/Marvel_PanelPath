@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.2.0-beta — Update System
+
+### English
+
+- Added Settings → Updates with installed/latest versions, Beta channel, check status and time, release notes, and official GitHub APK downloads.
+- Added semantic version ordering, beta/stable channel filtering, release pagination, a one-minute cache, and connection/API/rate-limit handling.
+- Added Settings → Notifications as a visual preview with five disabled options and no permissions, delivery, background work, or saved preferences.
+- Preserved Marvel/DC styling, English/Brazilian Portuguese, existing data, and manual Android installation.
+
+### Português (Brasil)
+
+- Adicionada a seção Configurações → Atualizações com versões instalada/disponível, canal Beta, status, data da verificação, novidades e download oficial do APK.
+- Adicionadas comparação semântica, seleção de versões beta/estáveis, paginação, cache de um minuto e tratamento de conexão, API e limite do GitHub.
+- Adicionada a seção Configurações → Notificações com cinco opções desabilitadas, sem permissões, envio, tarefas em segundo plano ou preferências salvas.
+- Preservados os temas Marvel/DC, português/inglês, dados existentes e instalação manual no Android.
+
+[Release notes for Beta 2.2.0](release%20notes/RELEASE_NOTES_2.2.0-beta.md).
+
 ## 2.1.0-beta — MOSAIK Brand Identity
 
 ### English
