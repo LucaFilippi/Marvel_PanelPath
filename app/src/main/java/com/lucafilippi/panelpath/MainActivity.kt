@@ -548,6 +548,7 @@ internal class PanelViewModel(
     val strings = LocalContext.current.resources
     val profile by vm.profile.collectAsStateWithLifecycle()
     val nav = rememberNavController()
+    val updateVm: UpdateViewModel = viewModel()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route.orEmpty()
     var tutorial by rememberSaveable {
@@ -665,6 +666,8 @@ internal class PanelViewModel(
                     composable("ratings") { SeriesRatingsScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("dashboard") { DashboardScreen(vm, { nav.navigate("series/$it") }, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("backup") { BackupScreen(vm) { nav.popBackStack() } }
+                    composable("updates") { UpdatesScreen(updateVm) { nav.popBackStack() } }
+                    composable("notifications") { NotificationsScreen { nav.popBackStack() } }
                     composable("providers?edit={edit}", arguments = listOf(navArgument("edit") {
                         type = NavType.StringType
                         defaultValue = ""
@@ -674,6 +677,7 @@ internal class PanelViewModel(
                     }
                     composable("settings") {
                         SettingsV2Screen(vm, { nav.navigate("backup") }, { nav.navigate("providers") }, language, onLanguage,
+                            onUpdates = { nav.navigate("updates") }, onNotifications = { nav.navigate("notifications") },
                             onTutorial = { tutorial = TutorialStep.WELCOME }, onUniverse = onUniverse, onBack = { nav.popBackStack() })
                     }
                 }

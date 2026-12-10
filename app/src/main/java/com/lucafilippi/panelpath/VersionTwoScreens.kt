@@ -322,6 +322,8 @@ import com.lucafilippi.panelpath.data.*
     onLanguage: (PanelLanguage) -> Unit,
     onTutorial: () -> Unit,
     onUniverse: (Universe) -> Unit,
+    onUpdates: () -> Unit,
+    onNotifications: () -> Unit,
     onBack: () -> Unit
 ) {
     val strings = LocalContext.current.resources
@@ -362,6 +364,10 @@ import com.lucafilippi.panelpath.data.*
         SettingsTitle(strings.getString(R.string.ui_preferences))
         Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
             Column(Modifier.padding(horizontal = 16.dp)) {
+                SettingsRow(stringResource(R.string.updates_title), stringResource(R.string.updates_intro), onUpdates)
+                HorizontalDivider(color = PanelPalette.border)
+                SettingsRow(stringResource(R.string.notifications_title), stringResource(R.string.notifications_coming_soon), onNotifications)
+                HorizontalDivider(color = PanelPalette.border)
                 val other = Universe.entries.first { it != vm.universe }
                 SettingsRow(stringResource(R.string.switch_universe, other.label),
                     stringResource(R.string.current_universe, vm.universe.label), { onUniverse(other) })
