@@ -1,6 +1,14 @@
 package com.lucafilippi.panelpath
 
 import android.content.ActivityNotFoundException
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,10 +21,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.lucafilippi.panelpath.data.UpdateState
 import com.lucafilippi.panelpath.data.UpdateStatus
 import java.text.DateFormat
@@ -106,31 +118,100 @@ import kotlinx.coroutines.delay
     }
 }
 
-@Composable internal fun NotificationsScreen(onBack: () -> Unit) {
+@Composable internal fun NotificationsScreen(session: UniverseSession, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val reminders = session.reminders
+    var prefs by remember { mutableStateOf(reminders.preferences) }
+    var allowed by remember { mutableStateOf(reminders.canNotify()) }
+    var testResult by remember { mutableStateOf<Int?>(null) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = reminders.canNotify()
+        session.remindersChanged()
+    }
+    LifecycleResumeEffect(reminders) {
+        allowed = reminders.canNotify()
+        onPauseOrDispose { }
+    }
+    fun requestPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context,
+                Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (!allowed) {
+            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+        }
+    }
+    fun update(value: ReminderPreferences) {
+        prefs = value
+        reminders.save(value)
+        testResult = null
+        session.remindersChanged()
+    }
     SettingsPage(stringResource(R.string.notifications_title), onBack) {
         EditorialPanel {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(Icons.Outlined.NotificationsNone, null, tint = PanelPalette.accent, modifier = Modifier.size(32.dp))
-                Text(stringResource(R.string.notifications_coming_soon), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.notifications_future), color = PanelPalette.muted)
+                Text(stringResource(R.string.reminder_channel), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.reminder_intro), color = PanelPalette.muted)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
             Column(Modifier.padding(horizontal = 18.dp)) {
-                listOf(R.string.notifications_allow, R.string.notifications_updates, R.string.notifications_reminders,
-                    R.string.notifications_goals, R.string.notifications_news).forEachIndexed { index, label ->
+                ReminderSwitch(R.string.notifications_allow, R.string.reminder_allow_detail, prefs.enabled) {
+                    update(prefs.copy(enabled = it))
+                    if (it) requestPermission()
+                }
+                HorizontalDivider(color = PanelPalette.border)
+                ReminderSwitch(R.string.reminder_smart, R.string.reminder_smart_detail, prefs.smart, prefs.enabled) {
+                    update(prefs.copy(smart = it))
+                }
+                HorizontalDivider(color = PanelPalette.border)
+                ReminderSwitch(R.string.reminder_evening, R.string.reminder_evening_detail, prefs.evening, prefs.enabled) {
+                    update(prefs.copy(evening = it))
+                }
+            }
+        }
+        if (prefs.enabled && !allowed) {
+            Text(stringResource(R.string.reminder_permission_needed), color = MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick = {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }) {
+                Text(stringResource(R.string.reminder_android_settings))
+            }
+        }
+        Button(onClick = {
+            allowed = reminders.canNotify()
+            testResult = if (reminders.sendTest()) R.string.reminder_test_sent else R.string.reminder_permission_needed
+            if (!allowed) requestPermission()
+        }, enabled = prefs.enabled, colors = panelActionColors(), modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reminder_test_action))
+        }
+        testResult?.let { Text(stringResource(it), color = PanelPalette.muted) }
+        SectionHeading(stringResource(R.string.notifications_coming_soon))
+        Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), shape = PanelShape.card) {
+            Column(Modifier.padding(horizontal = 18.dp)) {
+                listOf(R.string.notifications_updates, R.string.notifications_goals, R.string.notifications_news).forEachIndexed { index, label ->
                     if (index > 0) HorizontalDivider(color = PanelPalette.border)
-                    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(label), modifier = Modifier.weight(1f), color = PanelPalette.muted)
-                        Switch(checked = false, onCheckedChange = {}, enabled = false)
-                    }
+                    ReminderSwitch(label, R.string.notifications_coming_soon, false, false) { }
                 }
             }
         }
     }
 }
 
+@Composable private fun ReminderSwitch(title: Int, detail: Int, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    val label = stringResource(title)
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, color = if (enabled) PanelPalette.ink else PanelPalette.muted)
+            Text(stringResource(detail), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = label })
+    }
+}
 @Composable private fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {

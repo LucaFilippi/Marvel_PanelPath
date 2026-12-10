@@ -35,10 +35,10 @@ class UpdateResourcesTest {
         assertEquals("O sistema de notificações estará disponível em uma atualização futura do PanelPath.", pt.getString(R.string.notifications_future))
     }
 
-    @Test fun noNotificationOrPackageInstallationPermissionsAreRequested() {
+    @Test fun notificationPermissionIsDeclaredWithoutPackageInstallationOrExactAlarms() {
         val permissions = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions.orEmpty()
-        assertFalse(permissions.contains("android.permission.POST_NOTIFICATIONS"))
+        assertTrue(permissions.contains("android.permission.POST_NOTIFICATIONS"))
         assertFalse(permissions.contains("android.permission.REQUEST_INSTALL_PACKAGES"))
         assertFalse(permissions.contains("android.permission.SCHEDULE_EXACT_ALARM"))
     }

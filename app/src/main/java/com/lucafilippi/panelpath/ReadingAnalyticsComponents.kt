@@ -185,6 +185,7 @@ import java.util.UUID
     var dateText by remember { mutableStateOf(editing?.readDate ?: LocalDate.now().toString()) }
     var timeText by remember { mutableStateOf(editing?.readTime ?: if (editing == null) LocalTime.now().withNano(0).toString() else "") }
     var submitting by remember { mutableStateOf(false) }
+    var changedTimestamp by remember { mutableStateOf(false) }
     val request = remember { UUID.randomUUID().toString() }
     val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
     val time = if (timeText.isBlank()) null else runCatching { LocalTime.parse(timeText) }.getOrNull()
@@ -207,8 +208,8 @@ import java.util.UUID
                 }
                 Text(strings.getString(R.string.ui_selected, selected.count { it.value }))
             }
-            OutlinedTextField(dateText, { dateText = it; if (editing == null) timeText = "" }, label = { Text(strings.getString(R.string.ui_date_yyyy_mm_dd)) }, singleLine = true, isError = date == null || date.isAfter(LocalDate.now()))
-            OutlinedTextField(timeText, { timeText = it }, label = { Text(strings.getString(R.string.ui_time_optional)) }, placeholder = { Text("HH:mm:ss") }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = timeText.isNotBlank() && time == null)
+            OutlinedTextField(dateText, { changedTimestamp = true; dateText = it; if (editing == null) timeText = "" }, label = { Text(strings.getString(R.string.ui_date_yyyy_mm_dd)) }, singleLine = true, isError = date == null || date.isAfter(LocalDate.now()))
+            OutlinedTextField(timeText, { changedTimestamp = true; timeText = it }, label = { Text(strings.getString(R.string.ui_time_optional)) }, placeholder = { Text("HH:mm:ss") }, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = timeText.isNotBlank() && time == null)
             Text(strings.getString(R.string.ui_you_can_leave_the_time_blank_for_past_dates_the_comic_s_hist), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
             if (!valid) Text(strings.getString(R.string.ui_enter_a_valid_date_and_time_up_to_now), color = MaterialTheme.colorScheme.error)
             if (fixedIssue != null) Text(if (events.any { it.issueId == fixedIssue.id }) strings.getString(R.string.ui_new_reread) else strings.getString(R.string.ui_first_read))
@@ -216,7 +217,8 @@ import java.util.UUID
         confirmButton = { TextButton(enabled = valid && !submitting && (editing != null || selected.any { it.value }), onClick = {
             submitting = true
             if (editing != null) vm.editReading(editing.id, date!!, time) { submitting = false; onDismiss() }
-            else vm.recordReadings(selected.filterValues { it }.keys.toList(), date!!, time, request) { submitting = false; onDismiss() }
+            else vm.recordReadings(selected.filterValues { it }.keys.toList(), date!!, time, request,
+                completedNow = !changedTimestamp) { submitting = false; onDismiss() }
         }) { Text(strings.getString(R.string.ui_save)) } }, dismissButton = { TextButton(enabled = !submitting, onClick = onDismiss) { Text(strings.getString(R.string.ui_cancel)) } })
 }
 

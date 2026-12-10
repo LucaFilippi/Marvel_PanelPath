@@ -1,0 +1,36 @@
+<resources>
+    <string name="reminder_channel">Reading reminders</string>
+    <string name="reminder_intro">Reminders follow the daily goals for your selected universe.</string>
+    <string name="reminder_allow_detail">Controls all PanelPath reminders on this device.</string>
+    <string name="reminder_smart">Smart reading reminders</string>
+    <string name="reminder_smart_detail">Get a reminder near your usual reading time once a pattern emerges.</string>
+    <string name="reminder_evening">Evening reading reminders</string>
+    <string name="reminder_evening_detail">Get a reminder between 6:45 PM and 10:35 PM if a daily goal is still open.</string>
+    <string name="reminder_settings_detail">Reading reminders and Android permissions</string>
+    <string name="reminder_test_action">Send test notification</string>
+    <string name="reminder_test_title">PanelPath notification test</string>
+    <string name="reminder_test_body">Your device can receive PanelPath notifications.</string>
+    <string name="reminder_test_sent">Test sent. Check your notification shade.</string>
+    <string name="reminder_permission_needed">Allow PanelPath notifications in Android settings.</string>
+    <string name="reminder_android_settings">Open Android notification settings</string>
+    <string name="reminder_marvel_1_title">Avengers, assemble!</string>
+    <string name="reminder_marvel_1_body">Even the Avengers have a daily mission. How about reaching your reading goal?</string>
+    <string name="reminder_marvel_2_title">With great power…</string>
+    <string name="reminder_marvel_2_body">Come great stories to read. Your daily goal is still waiting!</string>
+    <string name="reminder_marvel_3_title">The multiverse awaits!</string>
+    <string name="reminder_marvel_3_body">A new adventure is only a few pages away.</string>
+    <string name="reminder_marvel_4_title">Your next mission</string>
+    <string name="reminder_marvel_4_body">Some missions are as simple as making progress toward your reading goal.</string>
+    <string name="reminder_marvel_5_title">Time to return to Marvel!</string>
+    <string name="reminder_marvel_5_body">Heroes, villains, and great stories await. How about reading a little today?</string>
+    <string name="reminder_dc_1_title">The Bat-Signal is lit!</string>
+    <string name="reminder_dc_1_body">Gotham can wait a few minutes. You still have a daily reading goal to reach.</string>
+    <string name="reminder_dc_2_title">The League needs you!</string>
+    <string name="reminder_dc_2_body">Your mission today is simple: make progress toward your reading goal.</string>
+    <string name="reminder_dc_3_title">Faster than the Flash!</string>
+    <string name="reminder_dc_3_body">Got a few minutes to continue your next adventure?</string>
+    <string name="reminder_dc_4_title">The DC Universe awaits!</string>
+    <string name="reminder_dc_4_body">Great stories are waiting to be discovered. Keep reading!</string>
+    <string name="reminder_dc_5_title">Every hero has a mission</string>
+    <string name="reminder_dc_5_body">Yours today is to reach your daily reading goal. Ready?</string>
+</resources>

@@ -80,7 +80,7 @@ class IssueConverters {
     @TypeConverter fun toStatus(value: String) = ReadingStatus.valueOf(value)
 }
 
-@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class, BackupPreferences::class], version = 6, exportSchema = true)
+@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class, BackupPreferences::class, ReadingHabit::class], version = 7, exportSchema = true)
 @TypeConverters(IssueConverters::class, SagaEntryConverters::class)
 abstract class PanelDatabase : RoomDatabase() {
     abstract fun backup(): BackupDao
@@ -126,7 +126,7 @@ abstract class PanelDatabase : RoomDatabase() {
         internal fun open(context: Context, name: String): PanelDatabase =
             Room.databaseBuilder(context.applicationContext, PanelDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4,
-                    BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6).build()
+                    BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7).build()
     }
 }
 
@@ -134,13 +134,16 @@ class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase
     val issues = dao.observeAll()
     suspend fun get(id: String) = dao.byId(id)
     suspend fun findCatalogIssue(id: Int) = dao.byMetronId(id)
-    suspend fun add(issue: SavedIssue): Long {
+    suspend fun add(issue: SavedIssue, completedNow: Boolean = false): Long {
         if (db == null) return dao.insert(issue)
         return db.withTransaction {
             val result = dao.insert(issue)
             if (result != -1L && issue.status == ReadingStatus.COMPLETED) {
                 val instant = issue.completedAt?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()) }
-                db.readings().insert(ReadingEvent(issueId = issue.id, readDate = instant?.toLocalDate()?.toString(), readTime = instant?.toLocalTime()?.withNano(0)?.toString(), automatic = true))
+                val event = ReadingEvent(issueId = issue.id, readDate = instant?.toLocalDate()?.toString(),
+                    readTime = instant?.toLocalTime()?.withNano(0)?.toString(), automatic = true)
+                if (db.readings().insert(event) != -1L && completedNow && instant != null)
+                    db.readings().captureHabit(event.id, instant.toInstant())
             }
             result
         }

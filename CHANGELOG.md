@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.3.1-beta — Universe Selection Polish
+
+- Refined the universe picker with local Marvel and DC vector marks, clearer typography, responsive cards, and subtle touch feedback.
+- Extended the MOSAIK presentation to three seconds on a fresh launch.
+- Refinado o seletor de universos com marcas vetoriais locais, cartões responsivos, tipografia mais equilibrada e resposta discreta ao toque.
+- A apresentação da MOSAIK permanece visível por três segundos ao abrir o app.
+
+[Release notes for Beta 2.3.1](release%20notes/RELEASE_NOTES_2.3.1-beta.md).
+
+## 2.3.0-beta — Smart Reading Reminders
+
+- Added optional smart and evening reading reminders in Settings, with Android permission and a test notification.
+- Smart reminders use recent local reading habits. Evening reminders use a different daily draw between 18:45 and 22:35.
+- Ongoing daily goals are checked at delivery. Reminders follow the selected universe and language and open an ongoing comic or the Dashboard.
+- Adicionados lembretes de leitura inteligentes e noturnos, com permissão do Android e notificação de teste.
+- Os lembretes respeitam o universo, o idioma e as metas diárias. Ao tocar, abra um quadrinho em andamento ou o Painel.
+
+[Release notes for Beta 2.3.0](release%20notes/RELEASE_NOTES_2.3.0-beta.md).
+
 ## 2.2.0-beta — Update System
 
 ### English

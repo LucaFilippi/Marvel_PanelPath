@@ -24,15 +24,22 @@ data class ReadingEvent(
 
 enum class GoalPeriod { DAILY, WEEKLY, MONTHLY, YEARLY, LIFETIME }
 
+@Entity(tableName = "reading_habits", foreignKeys = [ForeignKey(entity = ReadingEvent::class,
+    parentColumns = ["id"], childColumns = ["eventId"], onDelete = ForeignKey.CASCADE)])
+data class ReadingHabit(@PrimaryKey val eventId: String, val recordedAt: Long)
+
 @Entity(tableName = "reading_goals")
 data class ReadingGoal(@PrimaryKey val id: String = UUID.randomUUID().toString(),
     val name: String, val period: String, val target: Int, val enabled: Boolean = true,
     val createdDate: String = LocalDate.now().toString(), val deadline: String? = null)
 
 data class ReadingUndoEntry(val before: SavedIssue, val after: SavedIssue,
-    val eventsBefore: List<ReadingEvent>, val eventsAfter: List<ReadingEvent>)
+    val eventsBefore: List<ReadingEvent>, val eventsAfter: List<ReadingEvent>,
+    val habitsBefore: List<ReadingHabit> = emptyList())
 
 @Dao interface ReadingDao {
+    @Query("SELECT id FROM issues WHERE status = 'READING' AND inLibrary = 1 ORDER BY modifiedAt DESC, id LIMIT 1")
+    suspend fun ongoingReading(): String?
     @Query("SELECT * FROM reading_events ORDER BY readDate DESC, readTime DESC, createdAt DESC") fun observeEvents(): Flow<List<ReadingEvent>>
     @Query("SELECT * FROM reading_events WHERE issueId = :id ORDER BY createdAt") suspend fun forIssue(id: String): List<ReadingEvent>
     @Query("SELECT * FROM reading_events WHERE id = :id") suspend fun event(id: String): ReadingEvent?
@@ -42,6 +49,26 @@ data class ReadingUndoEntry(val before: SavedIssue, val after: SavedIssue,
     @Query("SELECT * FROM reading_goals ORDER BY createdDate DESC") fun observeGoals(): Flow<List<ReadingGoal>>
     @Upsert suspend fun saveGoal(goal: ReadingGoal)
     @Query("DELETE FROM reading_goals WHERE id = :id") suspend fun deleteGoal(id: String)
+    @Query("SELECT * FROM reading_goals WHERE enabled = 1 AND period = 'DAILY' AND createdDate <= :date AND (deadline IS NULL OR deadline >= :date)")
+    suspend fun dailyGoals(date: String): List<ReadingGoal>
+    @Query("SELECT COUNT(*) FROM reading_events WHERE readDate = :date") suspend fun countOn(date: String): Int
+    @Query("SELECT * FROM reading_habits WHERE recordedAt >= :since") suspend fun recentHabits(since: Long): List<ReadingHabit>
+    @Query("SELECT reading_habits.* FROM reading_habits INNER JOIN reading_events ON eventId = reading_events.id WHERE issueId = :id")
+    suspend fun habitsForIssue(id: String): List<ReadingHabit>
+    @Insert suspend fun insertHabit(habit: ReadingHabit)
+    @Query("DELETE FROM reading_habits WHERE eventId = :id") suspend fun removeHabit(id: String)
+    @Query("DELETE FROM reading_habits WHERE recordedAt < :since") suspend fun pruneHabits(since: Long)
+}
+
+val HABIT_MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS reading_habits (eventId TEXT NOT NULL PRIMARY KEY, recordedAt INTEGER NOT NULL, FOREIGN KEY(eventId) REFERENCES reading_events(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+    }
+}
+
+internal suspend fun ReadingDao.captureHabit(eventId: String, now: Instant = Instant.now()) {
+    pruneHabits(now.minus(Duration.ofDays(32)).toEpochMilli())
+    insertHabit(ReadingHabit(eventId, now.toEpochMilli()))
 }
 
 val READING_MIGRATION_3_4 = object : Migration(3, 4) {
@@ -67,6 +94,7 @@ class ReadingLogRepository(private val db: PanelDatabase) {
         ids.distinct().mapNotNull { id ->
             val before = db.issues().byId(id) ?: return@mapNotNull null
             val eventsBefore = db.readings().forIssue(id)
+            val habitsBefore = db.readings().habitsForIssue(id)
             when (action) {
                 "Read" -> markStatus(id, ReadingStatus.COMPLETED)
                 "Unread" -> markStatus(id, ReadingStatus.WANT_TO_READ)
@@ -74,7 +102,7 @@ class ReadingLogRepository(private val db: PanelDatabase) {
                 "Queue" -> db.issues().appendQueue(id, System.currentTimeMillis())
                 "Remove" -> db.issues().setQueued(id, false, -1, System.currentTimeMillis())
             }
-            ReadingUndoEntry(before, db.issues().byId(id)!!, eventsBefore, db.readings().forIssue(id))
+            ReadingUndoEntry(before, db.issues().byId(id)!!, eventsBefore, db.readings().forIssue(id), habitsBefore)
         }
     }
 
@@ -87,19 +115,24 @@ class ReadingLogRepository(private val db: PanelDatabase) {
                 db.readings().forIssue(current.id).toSet() != entry.eventsAfter.toSet()) return@forEach
             entry.eventsAfter.forEach { db.readings().deleteEvent(it.id) }
             entry.eventsBefore.forEach { db.readings().insert(it) }
+            entry.habitsBefore.forEach { db.readings().insertHabit(it) }
             db.issues().update(current.copy(status = entry.before.status, completedAt = entry.before.completedAt,
                 queued = entry.before.queued, queuePosition = entry.before.queuePosition, modifiedAt = System.currentTimeMillis()))
             db.sagas().touchSagasForIssue(current.id, System.currentTimeMillis())
         }
     }
 
-    suspend fun record(issueId: String, date: LocalDate, time: LocalTime?, requestId: String = UUID.randomUUID().toString(), automatic: Boolean = false) = db.withTransaction {
+    suspend fun record(issueId: String, date: LocalDate, time: LocalTime?, requestId: String = UUID.randomUUID().toString(),
+        automatic: Boolean = false, completedNow: Boolean = false) = db.withTransaction {
         require(!date.isAfter(LocalDate.now()) && (date != LocalDate.now() || time == null || !time.isAfter(LocalTime.now()))) { "A leitura não pode estar no futuro." }
         require(db.issues().byId(issueId) != null) { "Quadrinho não encontrado." }
         val previous = db.readings().forIssue(issueId)
         val event = ReadingEvent(issueId = issueId, readDate = date.toString(), readTime = time?.withNano(0)?.toString(),
             reread = previous.isNotEmpty(), automatic = automatic, requestId = requestId)
         if (db.readings().insert(event) != -1L) {
+            val now = LocalDateTime.now()
+            if (completedNow && date == now.toLocalDate() && time != null &&
+                !date.atTime(time).isBefore(now.minusMinutes(15))) db.readings().captureHabit(event.id)
             normalize(issueId)
             synchronize(issueId)
         }
@@ -108,6 +141,7 @@ class ReadingLogRepository(private val db: PanelDatabase) {
     suspend fun edit(id: String, date: LocalDate, time: LocalTime?) = db.withTransaction {
         require(!date.isAfter(LocalDate.now()) && (date != LocalDate.now() || time == null || !time.isAfter(LocalTime.now()))) { "A leitura não pode estar no futuro." }
         val event = db.readings().event(id) ?: return@withTransaction
+        if (event.readDate != date.toString() || event.readTime != time?.withNano(0)?.toString()) db.readings().removeHabit(id)
         db.readings().update(event.copy(readDate = date.toString(), readTime = time?.withNano(0)?.toString(), readMonth = null))
         normalize(event.issueId); synchronize(event.issueId)
     }
@@ -123,7 +157,7 @@ class ReadingLogRepository(private val db: PanelDatabase) {
         if (status == ReadingStatus.COMPLETED) {
             if (issue.status != ReadingStatus.COMPLETED) {
                 val now = LocalDateTime.now()
-                record(issueId, now.toLocalDate(), now.toLocalTime(), automatic = true)
+                record(issueId, now.toLocalDate(), now.toLocalTime(), automatic = true, completedNow = true)
             }
         } else {
             // Unread reverses automatic completions, but preserves explicitly recorded rereading history.

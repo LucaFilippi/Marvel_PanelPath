@@ -2,6 +2,8 @@ package com.lucafilippi.panelpath
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.content.res.Resources
 import android.os.Bundle
 import androidx.room.withTransaction
@@ -73,6 +75,31 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 class MainActivity : ComponentActivity() {
+    private lateinit var universeSession: UniverseSession
+    private var reminderDestination by mutableStateOf<Universe?>(null)
+
+    private fun acceptReminder(intent: Intent) {
+        if (intent.action != ReadingReminders.OPEN) return
+        reminderDestination = Universe.entries.find { it.name == intent.getStringExtra(ReadingReminders.EXTRA_UNIVERSE) }
+        intent.action = null
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptReminder(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("reminderDestination", reminderDestination?.name)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        universeSession.remindersChanged()
+    }
+
     override fun attachBaseContext(newBase: Context) {
         val language = BetaPreferences(newBase).language
             ?: PanelLanguage.suggested(Resources.getSystem().configuration.locales[0])
@@ -94,14 +121,22 @@ class MainActivity : ComponentActivity() {
             }
         }
         val session = ViewModelProvider(this)[UniverseSession::class.java]
+        universeSession = session
+        reminderDestination = Universe.entries.find { it.name == savedInstanceState?.getString("reminderDestination") }
+        acceptReminder(intent)
         setContent {
             val active by session.active.collectAsStateWithLifecycle()
             val storageStatus by session.storageStatus.collectAsStateWithLifecycle()
             val state = rememberSaveableStateHolder()
             var showSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
+            LaunchedEffect(reminderDestination, storageStatus, currentLanguage) {
+                val requested = reminderDestination
+                if (requested != null && currentLanguage != null && storageStatus == StorageStatus.READY)
+                    session.select(requested)
+            }
             LaunchedEffect(showSplash) {
                 if (showSplash) {
-                    delay(1400)
+                    delay(3000L)
                     showSplash = false
                 }
             }
@@ -122,7 +157,9 @@ class MainActivity : ComponentActivity() {
                                         PanelViewModel(application, universe, session.storage, session.catalog)
                                     } }
                                 )
-                                PanelPathApp(beta, currentLanguage, ::selectLanguage, vm, session::select)
+                                PanelPathApp(beta, currentLanguage, ::selectLanguage, vm, session,
+                                    openReminder = reminderDestination == universe,
+                                    onReminderOpened = { reminderDestination = null })
                             }
                         }
                     }
@@ -155,12 +192,14 @@ internal class PanelViewModel(
     private val library = LibraryRepository(appDb.issues(), appDb)
     private val sagaRepo = SagaRepository(appDb)
     private val readingLog = ReadingLogRepository(appDb)
+    suspend fun ongoingReading() = appDb.readings().ongoingReading()
     val readingEvents = readingLog.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val readingGoals = readingLog.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    fun recordReadings(issueIds: List<String>, date: java.time.LocalDate, time: java.time.LocalTime?, requestId: String, onDone: () -> Unit) = viewModelScope.launch {
+    fun recordReadings(issueIds: List<String>, date: java.time.LocalDate, time: java.time.LocalTime?, requestId: String,
+        completedNow: Boolean, onDone: () -> Unit) = viewModelScope.launch {
         try {
             appDb.withTransaction {
-                issueIds.distinct().forEach { readingLog.record(it, date, time, "$requestId:$it") }
+                issueIds.distinct().forEach { readingLog.record(it, date, time, "$requestId:$it", completedNow = completedNow) }
             }
         } catch (e: IllegalArgumentException) { message.value = readingError(e) }
         finally { onDone() }
@@ -282,7 +321,7 @@ internal class PanelViewModel(
 
     fun addManual(title: String, series: String, number: String, year: String, status: ReadingStatus, onDone: () -> Unit) = viewModelScope.launch {
         if (title.isBlank()) { message.value = uiResources().getString(R.string.ui_comic_title_is_required); return@launch }
-        library.add(SavedIssue(title = title.trim(), series = series.trim(), number = number.trim(), year = year.toIntOrNull(), status = status, completedAt = if (status == ReadingStatus.COMPLETED) System.currentTimeMillis() else null))
+        library.add(SavedIssue(title = title.trim(), series = series.trim(), number = number.trim(), year = year.toIntOrNull(), status = status, completedAt = if (status == ReadingStatus.COMPLETED) System.currentTimeMillis() else null), completedNow = true)
         onDone()
     }
     var undoAction: (() -> Unit)? = null
@@ -543,7 +582,9 @@ internal class PanelViewModel(
     language: PanelLanguage,
     onLanguage: (PanelLanguage) -> Unit,
     vm: PanelViewModel,
-    onUniverse: (Universe) -> Unit
+    session: UniverseSession,
+    openReminder: Boolean,
+    onReminderOpened: () -> Unit
 ) {
     val strings = LocalContext.current.resources
     val profile by vm.profile.collectAsStateWithLifecycle()
@@ -555,6 +596,17 @@ internal class PanelViewModel(
         mutableStateOf(if (beta.tutorialFinished) null else TutorialStep.WELCOME)
     }
     val step = tutorial
+    LaunchedEffect(openReminder, backStack != null) {
+        if (openReminder && backStack != null) {
+            val issue = vm.ongoingReading()
+            tutorial = null
+            nav.navigate(issue?.let { "saved/${Uri.encode(it)}" } ?: "dashboard") {
+                popUpTo("home")
+                launchSingleTop = true
+            }
+            onReminderOpened()
+        }
+    }
     LaunchedEffect(step, backStack != null) {
         if (step != null && backStack != null && route.substringBefore('?') != step.route) {
             nav.navigate(step.route) { popUpTo("home"); launchSingleTop = true }
@@ -667,7 +719,7 @@ internal class PanelViewModel(
                     composable("dashboard") { DashboardScreen(vm, { nav.navigate("series/$it") }, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("backup") { BackupScreen(vm) { nav.popBackStack() } }
                     composable("updates") { UpdatesScreen(updateVm) { nav.popBackStack() } }
-                    composable("notifications") { NotificationsScreen { nav.popBackStack() } }
+                    composable("notifications") { NotificationsScreen(session) { nav.popBackStack() } }
                     composable("providers?edit={edit}", arguments = listOf(navArgument("edit") {
                         type = NavType.StringType
                         defaultValue = ""
@@ -678,7 +730,7 @@ internal class PanelViewModel(
                     composable("settings") {
                         SettingsV2Screen(vm, { nav.navigate("backup") }, { nav.navigate("providers") }, language, onLanguage,
                             onUpdates = { nav.navigate("updates") }, onNotifications = { nav.navigate("notifications") },
-                            onTutorial = { tutorial = TutorialStep.WELCOME }, onUniverse = onUniverse, onBack = { nav.popBackStack() })
+                            onTutorial = { tutorial = TutorialStep.WELCOME }, onUniverse = session::select, onBack = { nav.popBackStack() })
                     }
                 }
                 if (step != null) Box(

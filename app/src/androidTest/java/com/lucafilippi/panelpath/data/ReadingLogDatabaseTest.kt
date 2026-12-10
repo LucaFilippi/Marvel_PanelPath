@@ -16,7 +16,38 @@ import java.time.*
 class ReadingLogDatabaseTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun open(name: String) = Room.databaseBuilder(context, PanelDatabase::class.java, name)
-        .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6).build()
+        .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7).build()
+
+    @Test fun habitsTrackLocalCompletionsAndFollowUndoButExcludeRestoredOrBackdatedEvents() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, PanelDatabase::class.java).build()
+        try {
+            val log = ReadingLogRepository(db)
+            val dao = db.readings()
+            val issue = SavedIssue(title = "Habits")
+            db.issues().insert(issue)
+            val now = LocalDateTime.now().minusSeconds(1)
+            log.record(issue.id, now.toLocalDate().minusDays(1), now.toLocalTime(), completedNow = true)
+            dao.insert(ReadingEvent(issueId = issue.id, readDate = now.toLocalDate().toString(), readTime = now.toLocalTime().toString()))
+            assertTrue(dao.habitsForIssue(issue.id).isEmpty())
+            log.record(issue.id, now.toLocalDate(), now.toLocalTime(), completedNow = true)
+            val habit = dao.habitsForIssue(issue.id).single()
+            log.edit(habit.eventId, now.toLocalDate().minusDays(2), now.toLocalTime())
+            assertTrue(dao.habitsForIssue(issue.id).isEmpty())
+
+            val fresh = SavedIssue(title = "Undo capture")
+            db.issues().insert(fresh)
+            log.markStatus(fresh.id, ReadingStatus.COMPLETED)
+            val original = dao.habitsForIssue(fresh.id).single()
+            val undo = log.applyIssueAction(listOf(fresh.id), "Unread")
+            assertTrue(dao.habitsForIssue(fresh.id).isEmpty())
+            log.undo(undo)
+            assertEquals(listOf(original), dao.habitsForIssue(fresh.id))
+            dao.deleteEvent(original.eventId)
+            assertTrue(dao.habitsForIssue(fresh.id).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
 
     @Test fun migrationPreservesUnknownDatesRatingsMembershipAndIdentifiers() = runBlocking {
         val name = "analytics-migration.db"

@@ -1,0 +1,36 @@
+<resources>
+    <string name="reminder_channel">Lembretes de leitura</string>
+    <string name="reminder_intro">Os lembretes seguem as metas diárias do universo selecionado.</string>
+    <string name="reminder_allow_detail">Controla todos os lembretes do PanelPath neste dispositivo.</string>
+    <string name="reminder_smart">Lembretes inteligentes de leitura</string>
+    <string name="reminder_smart_detail">Receba um lembrete perto do seu horário habitual quando houver um padrão de leitura.</string>
+    <string name="reminder_evening">Lembretes noturnos de leitura</string>
+    <string name="reminder_evening_detail">Receba um lembrete entre 18h45 e 22h35 se ainda houver uma meta diária pendente.</string>
+    <string name="reminder_settings_detail">Lembretes de leitura e permissões do Android</string>
+    <string name="reminder_test_action">Enviar notificação de teste</string>
+    <string name="reminder_test_title">Teste de notificação do PanelPath</string>
+    <string name="reminder_test_body">Seu dispositivo pode receber notificações do PanelPath.</string>
+    <string name="reminder_test_sent">Teste enviado. Confira o painel de notificações.</string>
+    <string name="reminder_permission_needed">Permita as notificações do PanelPath nas configurações do Android.</string>
+    <string name="reminder_android_settings">Abrir configurações de notificações do Android</string>
+    <string name="reminder_marvel_1_title">Avengers, assemble!</string>
+    <string name="reminder_marvel_1_body">Até os Vingadores têm uma missão diária. Que tal completar a sua meta de leitura?</string>
+    <string name="reminder_marvel_2_title">Com grandes poderes...</string>
+    <string name="reminder_marvel_2_body">Vêm grandes histórias para ler. Sua meta diária ainda está esperando por você!</string>
+    <string name="reminder_marvel_3_title">O multiverso espera por você!</string>
+    <string name="reminder_marvel_3_body">Uma nova aventura está a apenas algumas páginas de distância.</string>
+    <string name="reminder_marvel_4_title">Sua próxima missão</string>
+    <string name="reminder_marvel_4_body">Nem toda missão precisa salvar o mundo. Hoje, basta avançar na sua meta de leitura.</string>
+    <string name="reminder_marvel_5_title">Hora de voltar à Marvel!</string>
+    <string name="reminder_marvel_5_body">Heróis, vilões e grandes histórias esperam por você. Que tal ler um pouco hoje?</string>
+    <string name="reminder_dc_1_title">O Bat-Sinal está aceso!</string>
+    <string name="reminder_dc_1_body">Gotham pode esperar alguns minutos. Sua meta diária de leitura ainda não foi concluída.</string>
+    <string name="reminder_dc_2_title">A Liga precisa de você!</string>
+    <string name="reminder_dc_2_body">Sua missão de hoje é simples: avançar na sua meta de leitura.</string>
+    <string name="reminder_dc_3_title">Mais rápido que o Flash!</string>
+    <string name="reminder_dc_3_body">Que tal aproveitar alguns minutos para continuar sua próxima aventura?</string>
+    <string name="reminder_dc_4_title">O universo DC espera por você!</string>
+    <string name="reminder_dc_4_body">Grandes histórias estão esperando para serem descobertas. Continue sua leitura!</string>
+    <string name="reminder_dc_5_title">Todo herói tem uma missão</string>
+    <string name="reminder_dc_5_body">A sua hoje é completar sua meta diária de leitura. Vamos nessa?</string>
+</resources>
