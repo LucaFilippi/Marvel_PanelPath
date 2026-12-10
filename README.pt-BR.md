@@ -1,0 +1,56 @@
+[English](README.md) · [Português (Brasil)](README.pt-BR.md)
+
+# PanelPath
+
+*Seus quadrinhos. Seu universo. Sua jornada.*
+
+O PanelPath é um aplicativo Android gratuito e de código aberto da MOSAIK para acompanhar suas leituras de quadrinhos. Escolha Marvel ou DC, encontre uma série e guarde as próximas edições que quer ler. Cada universo tem biblioteca, sagas, avaliações, histórico e metas próprios.
+
+[Baixar a beta para Android](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.1-beta) · [Novidades da versão 2.3.1](release%20notes/RELEASE_NOTES_2.3.1-beta.md) · [Histórico de versões](CHANGELOG.md)
+
+## Da busca à biblioteca
+
+| Escolha um universo | Encontre um quadrinho | Explore sua biblioteca |
+| :---: | :---: | :---: |
+| [<img src="docs/screenshots/universe.png" width="220" alt="Cartões de seleção da Marvel e da DC">](docs/screenshots/universe.png) | [<img src="docs/screenshots/discover.jpeg" width="220" alt="Resultados da busca por Iron Man">](docs/screenshots/discover.jpeg) | [<img src="docs/screenshots/library.jpeg" width="220" alt="Séries salvas filtradas por status de leitura">](docs/screenshots/library.jpeg) |
+
+Busque pelo título da série ou pelo número da edição, como em `Amazing Spider-Man #1`. Salve uma série inteira como um único item da biblioteca, adicione edições avulsas ou cadastre um quadrinho à mão. Sua coleção, seus favoritos e sua fila de leitura ficam disponíveis offline.
+
+## Monte uma ordem de leitura e acompanhe seu progresso
+
+| Organize uma saga | Avalie uma edição | Consulte sua atividade |
+| :---: | :---: | :---: |
+| [<img src="docs/screenshots/sagas.jpeg" width="220" alt="Duas sagas personalizadas com barras de progresso">](docs/screenshots/sagas.jpeg) | [<img src="docs/screenshots/ratings.jpeg" width="220" alt="Série expandida com notas por edição">](docs/screenshots/ratings.jpeg) | [<img src="docs/screenshots/activity.jpeg" width="220" alt="Gráfico de leituras e calendário de atividade">](docs/screenshots/activity.jpeg) |
+
+- **Sagas.** Organize séries e edições avulsas na ordem em que quer ler. Se uma edição aparecer em duas sagas, marcá-la como lida atualiza ambas. **Continuar leitura** abre a próxima edição pendente.
+- **Avaliações.** Dê de zero a cinco estrelas por edição. Uma edição sem avaliação aparece separada de uma que recebeu zero. Expanda uma série para ver as notas que compõem a média.
+- **Painel.** Registre primeiras leituras e releituras, consulte o calendário de atividade e compare seu ritmo com uma meta diária, semanal, mensal ou anual. A previsão estima quando você poderá terminar.
+- **Lembretes.** Crie uma meta diária em **Painel → Metas** e ative os lembretes inteligentes ou noturnos em **Configurações → Notificações**. Os inteligentes aprendem com seus horários recentes de leitura. Os dois tipos verificam se ainda há uma meta diária pendente no universo ativo.
+
+## Primeiros passos no Android
+
+1. Abra a [página da v2.3.1-beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.1-beta), baixe o APK assinado na seção **Assets** e abra o arquivo no Android 8.0 ou superior. Para manter a coleção ao atualizar, instale por cima da beta oficial anterior.
+2. Escolha português do Brasil ou inglês e selecione um universo. Use o acesso de visitante para experimentar a busca ou comece a biblioteca cadastrando um quadrinho à mão.
+3. Troque de universo em **Configurações**. Para consultar novas versões oficiais, abra **Configurações → Atualizações**. Você pode ler as novidades antes de baixar o APK.
+
+## Catálogos e backups
+
+**A busca nos catálogos** precisa de conexão com a internet. Em **Configurações → Provedores de dados**, escolha a ordem de busca e se o app deve tentar outro provedor quando houver falha. O Metron aceita usuário e senha, o Grand Comics Database permite acesso como visitante ou com conta, e o Comic Vine usa uma chave pessoal de API.
+
+**Os backups** funcionam offline. Exporte os dois universos ou apenas um em JSON e confira o conteúdo antes de mesclar ou restaurar. A restauração cria uma cópia de segurança local e substitui apenas os universos presentes no arquivo. Use o CSV para analisar dados do universo ativo. As credenciais dos provedores ficam no aparelho. O PanelPath registra suas leituras e não hospeda páginas de quadrinhos.
+
+## Compilar a partir do código-fonte
+
+Abra o projeto no Android Studio com o Android SDK Platform 35 e o JDK 17. O app usa Kotlin, Jetpack Compose e Room. No Windows, use `gradlew.bat` no lugar de `./gradlew`.
+
+```sh
+./gradlew :app:assembleDebug :app:testDebugUnitTest
+# Com um emulador em execução ou um aparelho conectado
+./gradlew :app:connectedDebugAndroidTest
+```
+
+## Créditos e licença
+
+A MOSAIK desenvolve o PanelPath. O código original está disponível sob a [licença MIT](LICENSE). As marcas Marvel e DC e as capas dos quadrinhos pertencem aos respectivos titulares. Cada registro de catálogo identifica sua fonte. Os metadados do GCD usam a licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), salvo indicação em contrário. Os dados do Comic Vine seguem os [termos da API](https://comicvine.gamespot.com/api/).
+
+[Relatar um problema ou sugerir um recurso](https://github.com/LucaFilippi/Marvel_PanelPath/issues) · [Notas de versão](release%20notes)
