@@ -29,6 +29,8 @@ import com.lucafilippi.panelpath.data.UniverseStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 internal enum class StorageStatus { LOADING, READY, FAILED }
@@ -43,11 +45,41 @@ internal class UniverseSession(app: Application) : AndroidViewModel(app) {
     val active = selection.asStateFlow()
     private val status = MutableStateFlow(StorageStatus.LOADING)
     val storageStatus = status.asStateFlow()
+    val reminders = ReadingReminders(app)
 
-    init { load() }
+    init {
+        load()
+        viewModelScope.launch {
+            selection.collectLatest { universe ->
+                if (universe != null) {
+                    val dao = storage.database(universe).readings()
+                    combine(dao.observeEvents(), dao.observeGoals()) { _, _ -> Unit }.collect {
+                        refreshReminders()
+                    }
+                }
+            }
+        }
+    }
 
     fun select(universe: Universe) {
-        if (status.value == StorageStatus.READY) selection.value = universe
+        if (status.value == StorageStatus.READY) {
+            val changed = reminders.universe != universe
+            reminders.select(universe)
+            selection.value = universe
+            if (changed) viewModelScope.launch { refreshReminders(reset = true) }
+        }
+    }
+
+    fun remindersChanged() { viewModelScope.launch { refreshReminders() } }
+
+    private suspend fun refreshReminders(reset: Boolean = false) {
+        try {
+            reminders.refresh(reset)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            android.util.Log.e("PanelPath", "Could not schedule reading reminders", failure)
+        }
     }
 
     fun initialize() {

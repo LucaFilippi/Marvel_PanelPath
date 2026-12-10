@@ -1,30 +1,34 @@
 # PanelPath
 
-**Your universe. Your journey.** PanelPath is a free, open-source Android app developed by MOSAIK for organizing and tracking Marvel and DC comics. Each publisher has its own library, dashboard, history, sagas, ratings, and reading goals. [Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.2.0-beta).
+**Your universe. Your journey.** PanelPath is a free, open-source Android app developed by MOSAIK for organizing and tracking Marvel and DC comics. Each publisher has its own library, dashboard, history, sagas, ratings, and reading goals. [Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.0-beta).
 
 ## Install on Android
 
-Current version: **2.2.0-beta — Update System**.
+Current version: **2.3.0-beta — Smart Reading Reminders**.
 
-1. Download the signed APK from [Beta 2.2.0](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.2.0-beta) on a device running Android 8.0 or newer.
+1. Download the signed APK from [Beta 2.3.0](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.0-beta) on a device running Android 8.0 or newer.
 2. Open the APK and follow Android's installation prompts. Install over the previous official beta to carry over your library, settings, and credentials.
 3. On a new installation, confirm your language, choose Marvel or DC, and follow or skip the tutorial. Use **Settings** to switch universes, change your language, or restart the tutorial. Choose **Start without an external account** for guest search.
 
-In **Settings → Updates**, check the installed version against official GitHub releases, review the changelog, and open the official APK download. The Beta channel includes stable and beta versions, ignores drafts, and compares semantic versions. Checks run only on request, with a one-minute cache and GitHub rate-limit backoff. Android installation remains manual. **Settings → Notifications** previews future options; all switches are disabled and no notification permissions, services, or preferences are created.
+In **Settings → Updates**, check the installed version against official GitHub releases, review the changelog, and open the official APK download. The Beta channel includes stable and beta versions, ignores drafts, and compares semantic versions. Checks run only on request, with a one-minute cache and GitHub rate-limit backoff. Android installation remains manual.
+
+In **Settings → Notifications**, allow Android notifications, choose smart and evening reading reminders, and send a test notification. Reading reminders depend on an unfinished daily goal in the selected universe. Set a daily goal in **Dashboard → Goals**.
 
 Use [GitHub Issues](https://github.com/LucaFilippi/Marvel_PanelPath/issues) for bugs and suggestions.
 
 ## Português (Brasil)
 
-Versão atual: **2.2.0-beta — Update System**.
+Versão atual: **2.3.0-beta — Smart Reading Reminders**.
 
 **Seu universo. Sua jornada.** O PanelPath é um aplicativo Android gratuito e de código aberto, desenvolvido pela MOSAIK. Marvel e DC têm bibliotecas, históricos, sagas, avaliações, painéis e metas próprios. A interface está disponível em português do Brasil e inglês.
 
-1. Baixe o APK assinado da [Beta 2.2.0](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.2.0-beta) no Android 8.0 ou mais recente. Para atualizar a beta oficial anterior, instale por cima para manter seus dados e configurações.
+1. Baixe o APK assinado da [Beta 2.3.0](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.0-beta) no Android 8.0 ou mais recente. Para atualizar a beta oficial anterior, instale por cima para manter seus dados e configurações.
 2. Em uma instalação nova, confirme o idioma, escolha Marvel ou DC e siga ou pule o tutorial. Troque de universo pelas **Configurações**. Você também pode reabrir o tutorial nessa tela.
 3. Busque edições no Metron, GCD ou Comic Vine, ou cadastre-as manualmente. A biblioteca, o histórico e as metas funcionam off-line.
 
-Em **Configurações → Atualizações**, compare a versão instalada com as versões oficiais do GitHub, veja as novidades e abra o download oficial do APK. O canal Beta inclui versões estáveis e beta, ignora drafts e compara versões semanticamente. A consulta ocorre somente ao tocar no botão, com cache de um minuto e espera em caso de limite do GitHub. A instalação no Android continua manual. **Configurações → Notificações** apresenta as opções futuras com todos os controles desabilitados, sem permissões, serviços ou preferências de notificações.
+Em **Configurações → Atualizações**, compare a versão instalada com as versões oficiais do GitHub, veja as novidades e abra o download oficial do APK. O canal Beta inclui versões estáveis e beta, ignora drafts e compara versões semanticamente. A consulta ocorre somente ao tocar no botão, com cache de um minuto e espera em caso de limite do GitHub. A instalação no Android continua manual.
+
+Em **Configurações → Notificações**, permita as notificações no Android, escolha os lembretes inteligentes e noturnos e envie uma notificação de teste. Os lembretes dependem de uma meta diária pendente no universo selecionado. Crie a meta em **Painel → Metas**.
 
 Em **Configurações → Provedores de dados**, configure usuário e senha do Metron, e-mail e senha do GCD ou uma chave do Comic Vine. O GCD também oferece busca como visitante. A busca automática segue a ordem configurada e pode tentar outro serviço depois de uma falha. A busca usa metadados de editora e selo para limitar os resultados ao universo escolhido. As configurações e credenciais dos provedores são compartilhadas entre universos.
 

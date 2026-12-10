@@ -59,7 +59,7 @@
     <string name="panelpath_tagline">Your comics. Your universe. Your journey.</string>
     <string name="panelpath_slogan">Your universe. Your journey.</string>
     <string name="mosaik_credit" translatable="false">Powered by MOSAIK</string>
-    <string name="brand_release_name" translatable="false">Update System</string>
+    <string name="brand_release_name" translatable="false">Smart Reading Reminders</string>
     <string name="panelpath_independent">PanelPath is an independent app for readers of Marvel and DC Comics.</string>
     <string name="universe_card_label">%1$s Universe</string>
     <string name="switch_universe">Switch to %1$s</string>
