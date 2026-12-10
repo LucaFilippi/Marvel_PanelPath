@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
             }
             LaunchedEffect(showSplash) {
                 if (showSplash) {
-                    delay(1400)
+                    delay(3000L)
                     showSplash = false
                 }
             }

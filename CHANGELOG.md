@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.1-beta — Universe Selection Polish
+
+- Refined the universe picker with local Marvel and DC vector marks, clearer typography, responsive cards, and subtle touch feedback.
+- Extended the MOSAIK presentation to three seconds on a fresh launch.
+- Refinado o seletor de universos com marcas vetoriais locais, cartões responsivos, tipografia mais equilibrada e resposta discreta ao toque.
+- A apresentação da MOSAIK permanece visível por três segundos ao abrir o app.
+
+[Release notes for Beta 2.3.1](release%20notes/RELEASE_NOTES_2.3.1-beta.md).
+
 ## 2.3.0-beta — Smart Reading Reminders
 
 - Added optional smart and evening reading reminders in Settings, with Android permission and a test notification.
