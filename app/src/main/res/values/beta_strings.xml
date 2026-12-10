@@ -28,8 +28,7 @@
     <string name="tutorial_backup_detail">Back up the entire app or one universe. Configure shared API access under Data Providers in Settings.</string>
     <string name="tutorial_complete">Ready to read</string>
     <string name="tutorial_complete_detail">Start with a comic in your library or use Search to find one. You can restart the tutorial from Settings anytime.</string>
-    <string name="beta_version">PanelPath — Beta 2.0.0</string>
-    <string name="beta_details">Explore Marvel and DC with independent libraries, reading goals and dashboards.</string>
+    <string name="beta_version">PanelPath — %1$s</string>
     <string name="want_to_read">Want to read</string>
     <string name="in_reading">Reading</string>
     <string name="favorites">Favorites</string>
@@ -58,6 +57,9 @@
     <string name="goal_validation_error">Check the goal name, target, and deadline.</string>
     <string name="choose_universe">Which universe do you want to explore?</string>
     <string name="panelpath_tagline">Your comics. Your universe. Your journey.</string>
+    <string name="panelpath_slogan">Your universe. Your journey.</string>
+    <string name="mosaik_credit" translatable="false">Powered by MOSAIK</string>
+    <string name="brand_release_name" translatable="false">MOSAIK Brand Identity</string>
     <string name="panelpath_independent">PanelPath is an independent app for readers of Marvel and DC Comics.</string>
     <string name="universe_card_label">%1$s Universe</string>
     <string name="switch_universe">Switch to %1$s</string>

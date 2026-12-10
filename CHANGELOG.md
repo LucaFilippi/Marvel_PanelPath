@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.0-beta — MOSAIK Brand Identity
+
+### English
+
+- Added the MOSAIK mark and “Powered by MOSAIK” to the splash screen, Settings footer, and About PanelPath.
+- Added “Your universe. Your journey.” alongside the PanelPath logo on the splash screen and in About PanelPath.
+
+### Português (Brasil)
+
+- Adicionado o monograma da MOSAIK com “Powered by MOSAIK” à tela de inicialização, ao rodapé das Configurações e à seção Sobre o PanelPath.
+- Adicionado “Seu universo. Sua jornada.” junto ao logotipo do PanelPath na tela de inicialização e na seção Sobre o PanelPath.
+
+[Release notes for Beta 2.1.0](release%20notes/RELEASE_NOTES_2.1.0-beta.md).
+
 ## 2.0.0-beta — Marvel and DC
 
 - Added a bilingual universe picker for fresh launches and in-app switching through Settings.

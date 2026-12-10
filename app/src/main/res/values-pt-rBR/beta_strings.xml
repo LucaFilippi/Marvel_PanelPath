@@ -28,8 +28,7 @@
     <string name="tutorial_backup_detail">Faça backup de todo o aplicativo ou de um universo. Configure o acesso compartilhado às APIs em Provedores de dados, nas Configurações.</string>
     <string name="tutorial_complete">Tudo pronto para ler</string>
     <string name="tutorial_complete_detail">Abra um quadrinho na biblioteca ou use a Busca para encontrar um. Você pode refazer o tutorial nas Configurações quando quiser.</string>
-    <string name="beta_version">PanelPath — Beta 2.0.0</string>
-    <string name="beta_details">Explore Marvel e DC com bibliotecas, metas de leitura e painéis independentes.</string>
+    <string name="beta_version">PanelPath — %1$s</string>
     <string name="want_to_read">Quero ler</string>
     <string name="in_reading">Lendo</string>
     <string name="favorites">Favoritos</string>
@@ -58,6 +57,7 @@
     <string name="goal_validation_error">Confira o nome, a quantidade de leituras e o prazo da meta.</string>
     <string name="choose_universe">Qual universo você quer explorar?</string>
     <string name="panelpath_tagline">Seus quadrinhos. Seu universo. Sua jornada.</string>
+    <string name="panelpath_slogan">Seu universo. Sua jornada.</string>
     <string name="panelpath_independent">PanelPath é um aplicativo independente para leitores da Marvel e da DC Comics.</string>
     <string name="universe_card_label">Universo %1$s</string>
     <string name="switch_universe">Trocar para %1$s</string>
