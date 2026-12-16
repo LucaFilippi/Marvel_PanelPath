@@ -23,7 +23,7 @@
     <string name="tutorial_sagas">Build a reading order</string>
     <string name="tutorial_sagas_detail">Create a saga for an event or storyline, add issues and series, and put them in your preferred order. Open the saga to see what comes next.</string>
     <string name="tutorial_dashboard">Follow your reading activity</string>
-    <string name="tutorial_dashboard_detail">Each universe has its own dashboard, reading statistics and daily, weekly or monthly goals.</string>
+    <string name="tutorial_dashboard_detail">Marvel and DC share reading history, activity and goals. Series rankings stay separate.</string>
     <string name="tutorial_backup">Keep a copy of your data</string>
     <string name="tutorial_backup_detail">Back up the entire app or one universe. Configure shared API access under Data Providers in Settings.</string>
     <string name="tutorial_complete">Ready to read</string>
@@ -68,5 +68,5 @@
     <string name="universe_retry">Try again</string>
     <string name="export_universe_backup">Export %1$s backup (JSON)</string>
     <string name="tutorial_universes">Marvel and DC</string>
-    <string name="tutorial_universes_detail">Choose a universe when you open PanelPath. Switch in Settings to open its own library, sagas and reading history.</string>
+    <string name="tutorial_universes_detail">Choose a universe when you open PanelPath. Switch in Settings to open its own library, sagas and favorites.</string>
 </resources>

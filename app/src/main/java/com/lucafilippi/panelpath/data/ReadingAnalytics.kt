@@ -68,7 +68,7 @@ fun readingSnapshot(
     return ReadingSnapshot(
         librarySeries = (series.filter { it.inLibrary }.map { "metron:${it.metronId}" } +
             seriesRatings(library, series).map { it.key }).toSet().size, libraryIssues = library.size,
-        issuesRead = unique.count { it.status == ReadingStatus.COMPLETED }, ratedIssues = rated.size,
+        issuesRead = readingEvents?.distinctBy { it.issueId }?.size ?: unique.count { it.status == ReadingStatus.COMPLETED }, ratedIssues = rated.size,
         averageRating = rated.takeIf { it.isNotEmpty() }?.map { it.rating!!.toDouble() }?.average(),
         completedSagas = sagaProgresses.count { it.total > 0 && it.completed == it.total },
         activeSagas = sagaProgresses.count { it.total > 0 && it.completed < it.total },

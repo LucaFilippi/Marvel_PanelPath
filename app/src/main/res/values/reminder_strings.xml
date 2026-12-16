@@ -1,6 +1,6 @@
 <resources>
     <string name="reminder_channel">Reading reminders</string>
-    <string name="reminder_intro">Reminders follow the daily goals for your selected universe.</string>
+    <string name="reminder_intro">Reminders use your global daily goals across Marvel and DC.</string>
     <string name="reminder_allow_detail">Controls all PanelPath reminders on this device.</string>
     <string name="reminder_smart">Smart reading reminders</string>
     <string name="reminder_smart_detail">Get a reminder near your usual reading time once a pattern emerges.</string>

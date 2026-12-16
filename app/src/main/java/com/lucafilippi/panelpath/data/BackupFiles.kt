@@ -28,7 +28,7 @@ internal class BackupFiles(
 
     suspend fun export(kind: BackupExport, destination: Uri) = withContext(Dispatchers.IO) {
         val json = kind.mime == "application/json"
-        val data = storage.backup(if (json) kind.universe else universe)
+        val data = storage.backup(if (kind == BackupExport.READINGS) universe else kind.universe)
         val directory = File(context.cacheDir, "exports").apply { mkdirs() }
         val exportDirectory = File(directory, java.util.UUID.randomUUID().toString()).apply { mkdirs() }
         val file = File(exportDirectory, kind.filename)
@@ -36,7 +36,7 @@ internal class BackupFiles(
             when (kind) {
                 BackupExport.FULL, BackupExport.MARVEL, BackupExport.DC -> writeUniverseBackup(data, writer)
                 BackupExport.READINGS -> writeReadingCsv(data.universes.getValue(universe), writer)
-                BackupExport.STATISTICS -> writeStatisticsCsv(data.universes.getValue(universe), writer)
+                BackupExport.STATISTICS -> writeStatisticsCsv(data.universes.getValue(universe), writer, data.universes.values.flatMap { it.events })
             }
         }
         val output = checkNotNull(context.contentResolver.openOutputStream(destination, "wt")) { "Cannot open the destination." }

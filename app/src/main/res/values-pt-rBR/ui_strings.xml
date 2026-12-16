@@ -113,7 +113,7 @@
     <string name="ui_daily">Diária</string>
     <string name="ui_daily_average">Média diária</string>
     <string name="ui_daily_record">Recorde diário</string>
-    <string name="ui_daily_weekly_monthly_and_yearly_goals_reset_each_period_life">Metas diárias, semanais, mensais e anuais se renovam a cada período. As metas históricas usam todas as leituras do filtro. As projeções usam o ritmo observado de 30 dias.</string>
+    <string name="ui_daily_weekly_monthly_and_yearly_goals_reset_each_period_life">Metas diárias, semanais, mensais e anuais se renovam a cada período. As metas históricas usam todas as leituras. As projeções usam o ritmo observado de 30 dias.</string>
     <string name="ui_dark">Escura</string>
     <string name="ui_dashboard">Painel</string>
     <string name="ui_data_backup">Dados e backup</string>
@@ -179,7 +179,7 @@
     <string name="ui_forecasts_are_estimates_the_observed_pace_includes_rereads_a">As projeções são estimativas. O ritmo observado inclui releituras, e as edições pendentes podem levar mais tempo.</string>
     <string name="ui_friday">Sexta</string>
     <string name="ui_from">Da edição nº</string>
-    <string name="ui_goal_progress_follows_all_selected_global_filters">O progresso das metas segue todos os filtros globais selecionados.</string>
+    <string name="ui_goal_progress_follows_all_selected_global_filters">As metas incluem todas as leituras de Marvel e DC, independentemente dos filtros.</string>
     <string name="ui_goals">Metas</string>
     <string name="ui_habits">Hábitos</string>
     <string name="ui_hide">Ocultar</string>
@@ -229,7 +229,7 @@
     <string name="ui_log_reading">Registrar leitura</string>
     <string name="ui_log_reading_or_rereading">Registrar leitura ou releitura</string>
     <string name="ui_log_recent_readings_or_enter_a_pace_to_run_a_simulation">Registre leituras recentes ou informe um ritmo para simular.</string>
-    <string name="ui_longest_in_this_filter_days">Maior no filtro: %1$d dias</string>
+    <string name="ui_longest_in_this_filter_days">Maior sequência: %1$d dias</string>
     <string name="ui_lowest">Menores notas</string>
     <string name="ui_lowest_rated">Menos bem avaliadas</string>
     <string name="ui_made_for_comic_readers">Feito para quem lê quadrinhos.</string>
@@ -341,7 +341,7 @@
     <string name="ui_panelpath_backup">Backup do PanelPath</string>
     <string name="ui_panelpath_currently_uses_the_dark_theme_shown_here">O PanelPath está usando o tema escuro exibido aqui.</string>
     <string name="ui_panelpath_uses_the_metron_comic_book_database_to_retrieve_co">O PanelPath consulta o Metron Comic Book Database para obter informações sobre os quadrinhos. Para ativar a busca on-line, crie uma conta gratuita no Metron e gere seu token pessoal de API.</string>
-    <string name="ui_panelpath_will_save_a_local_safety_copy_before_replacing_the">O PanelPath salvará uma cópia de segurança local antes de substituir a biblioteca, o histórico, as sagas e as preferências.\n\n%1$s</string>
+    <string name="ui_panelpath_will_save_a_local_safety_copy_before_replacing_the">O PanelPath salvará uma cópia de segurança local antes de substituir a biblioteca, o histórico, as sagas, as preferências e as metas globais incluídas na restauração.\n\n%1$s</string>
     <string name="ui_paste_a_metron_token_first">Cole um token do Metron primeiro.</string>
     <string name="ui_period">Período</string>
     <string name="ui_personal_metron_api_token">Token pessoal da API do Metron</string>
@@ -480,7 +480,7 @@
     <string name="ui_start_your_journey">Comece sua jornada</string>
     <string name="ui_start_your_saga">Comece sua saga</string>
     <string name="ui_started">Início em %1$d</string>
-    <string name="ui_streaks_follow_the_global_filter_choose_all_time_to_see_your">As sequências seguem o filtro global. Selecione Todo o período para ver seus recordes históricos.</string>
+    <string name="ui_streaks_follow_the_global_filter_choose_all_time_to_see_your">As sequências usam todo o histórico de Marvel e DC.</string>
     <string name="ui_sunday">Domingo</string>
     <string name="ui_test_connection">Testar conexão</string>
     <string name="ui_test_connection_580f6">Testar conexão</string>
@@ -534,4 +534,6 @@
     <string name="ui_your_stories_your_scores">Suas histórias, suas notas.</string>
     <string name="ui_your_token_is_stored_securely_on_this_device">Seu token é guardado com segurança neste dispositivo.</string>
     <string name="ui_yyyy_mm_dd">AAAA-MM-DD</string>
+    <string name="global_reading">Leitura global · Marvel + DC</string>
+    <string name="choose_global_goals">Selecione as metas que deseja manter para as duas editoras. As metas desmarcadas serão removidas.</string>
 </resources>

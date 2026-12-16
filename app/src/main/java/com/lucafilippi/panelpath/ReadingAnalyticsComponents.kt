@@ -193,7 +193,7 @@ import java.util.UUID
         (date != LocalDate.now() || time == null || !time.isAfter(LocalTime.now()))
     AlertDialog(onDismissRequest = { if (!submitting) onDismiss() }, title = { Text(if (editing == null) strings.getString(R.string.ui_log_reading) else strings.getString(R.string.ui_edit_reading)) },
         text = { Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (editing != null) Text(issues.find { it.id == editing.issueId }?.title ?: strings.getString(R.string.ui_comic))
+            if (editing != null) Text(issues.find { it.id == editing.issueId.localReadingId() }?.title ?: strings.getString(R.string.ui_comic))
             else if (fixedIssue != null) Text(fixedIssue.title)
             else {
                 OutlinedTextField(query, { query = it }, label = { Text(strings.getString(R.string.ui_search_local_comics)) }, singleLine = true)
@@ -226,17 +226,18 @@ import java.util.UUID
     val strings = LocalContext.current.resources
     var editing by remember { mutableStateOf<ReadingEvent?>(null) }
     var deleting by remember { mutableStateOf<ReadingEvent?>(null) }
-    editing?.let { event -> ReadingEventEditor(vm, issues.values.toList(), events, editing = event, onDismiss = { editing = null }) }
+    editing?.let { event -> ReadingEventEditor(vm, listOfNotNull(issues[event.issueId]), events, editing = event, onDismiss = { editing = null }) }
     deleting?.let { event -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(strings.getString(R.string.ui_delete_reading_entry)) },
         text = { Text(strings.getString(R.string.ui_reading_statistics_and_progress_will_be_recalculated_the_com)) },
         confirmButton = { TextButton(onClick = { vm.deleteReading(event.id); deleting = null }) { Text(strings.getString(R.string.ui_delete), color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { deleting = null }) { Text(strings.getString(R.string.ui_cancel)) } }) }
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(events, key = { it.id }) { event ->
+            val home = event.id.readingUniverse()
             val issue = issues[event.issueId]
             Column {
                 if (issue != null) IssueCard(issue.title, issue.series, issue.number, issue.image,
-                    "${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} Â· ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}") { onIssue(issue.id) }
+                    "${home.label} · ${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} · ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}") { if (home == vm.universe) onIssue(issue.id) else editing = event }
                 FlowRow {
                     TextButton(onClick = { editing = event }) { Text(if (event.readDate == null) strings.getString(R.string.ui_add_date) else strings.getString(R.string.ui_edit_date)) }
                     TextButton(onClick = { deleting = event }) { Text(strings.getString(R.string.ui_delete_entry)) }

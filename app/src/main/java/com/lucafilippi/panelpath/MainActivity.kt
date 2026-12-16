@@ -174,7 +174,7 @@ enum class MembershipMode { ALL, SELECTED, RANGE }
 internal class PanelViewModel(
     app: Application,
     val universe: Universe,
-    storage: UniverseStorage,
+    private val storage: UniverseStorage,
     private val catalog: ComicProviderManager
 ) : AndroidViewModel(app) {
     private fun uiResources(): Resources {
@@ -194,7 +194,12 @@ internal class PanelViewModel(
     private val readingLog = ReadingLogRepository(appDb)
     suspend fun ongoingReading() = appDb.readings().ongoingReading()
     val readingEvents = readingLog.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val readingGoals = readingLog.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val globalEvents = storage.reading.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val historyIssues = storage.reading.historyIssues.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+    val goalState = storage.reading.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GlobalGoals(emptyList(), emptySet()))
+    fun chooseGoals(state: GlobalGoals, keep: Set<GoalChoice>) = viewModelScope.launch {
+        storage.chooseGoals(state, keep)
+    }
     fun recordReadings(issueIds: List<String>, date: java.time.LocalDate, time: java.time.LocalTime?, requestId: String,
         completedNow: Boolean, onDone: () -> Unit) = viewModelScope.launch {
         try {
@@ -208,11 +213,11 @@ internal class PanelViewModel(
         try { readingLog.record(issueId, date, time, requestId); onDone() } catch (e: IllegalArgumentException) { message.value = readingError(e) }
     }
     fun editReading(id: String, date: java.time.LocalDate, time: java.time.LocalTime?, onDone: () -> Unit) = viewModelScope.launch {
-        try { readingLog.edit(id, date, time) } catch (e: IllegalArgumentException) { message.value = readingError(e) } finally { onDone() }
+        try { storage.reading.edit(id, date, time) } catch (e: IllegalArgumentException) { message.value = readingError(e) } finally { onDone() }
     }
-    fun deleteReading(id: String) = viewModelScope.launch { readingLog.delete(id) }
+    fun deleteReading(id: String) = viewModelScope.launch { storage.reading.delete(id) }
     fun saveReadingGoal(goal: ReadingGoal, onDone: () -> Unit = {}) = viewModelScope.launch {
-        try { readingLog.saveGoal(goal); onDone() } catch (e: IllegalArgumentException) { message.value = uiResources().getString(R.string.goal_validation_error) }
+        try { storage.reading.saveGoal(goal); onDone() } catch (e: IllegalArgumentException) { message.value = uiResources().getString(R.string.goal_validation_error) }
     }
     private fun readingError(error: IllegalArgumentException) = uiResources().getString(when (error.message) {
         "A leitura nÃƒÂ£o pode estar no futuro." -> R.string.future_reading_error
@@ -220,7 +225,7 @@ internal class PanelViewModel(
         else -> R.string.reading_validation_error
     })
 
-    fun deleteReadingGoal(id: String) = viewModelScope.launch { readingLog.deleteGoal(id) }
+    fun deleteReadingGoal(id: String) = viewModelScope.launch { storage.reading.deleteGoal(id) }
     internal val providerPreferences = catalog.preferences
     internal val providerConnections = catalog.connections
     private val metadataRepair = MetadataRepair(appDb, { catalog.seriesDetail(it, universe) }, { catalog.issue(it, universe) })
@@ -587,6 +592,8 @@ internal class PanelViewModel(
     onReminderOpened: () -> Unit
 ) {
     val strings = LocalContext.current.resources
+    val goalState by vm.goalState.collectAsStateWithLifecycle()
+    if (goalState.conflicts.isNotEmpty()) GoalConflictDialog(vm, goalState)
     val profile by vm.profile.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val updateVm: UpdateViewModel = viewModel()

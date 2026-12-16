@@ -1,6 +1,6 @@
 <resources>
     <string name="reminder_channel">Lembretes de leitura</string>
-    <string name="reminder_intro">Os lembretes seguem as metas diárias do universo selecionado.</string>
+    <string name="reminder_intro">Os lembretes consideram as metas diárias globais de Marvel e DC.</string>
     <string name="reminder_allow_detail">Controla todos os lembretes do PanelPath neste dispositivo.</string>
     <string name="reminder_smart">Lembretes inteligentes de leitura</string>
     <string name="reminder_smart_detail">Receba um lembrete perto do seu horário habitual quando houver um padrão de leitura.</string>

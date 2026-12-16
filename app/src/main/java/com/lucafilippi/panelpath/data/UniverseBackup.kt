@@ -9,7 +9,8 @@ internal data class UniverseBackup(
     val appVersion: String,
     val exportedAt: String = Instant.now().toString(),
     val preferences: BackupPreferences,
-    val universes: Map<Universe, PanelBackup>
+    val universes: Map<Universe, PanelBackup>,
+    val globalGoals: Boolean = false
 )
 
 internal fun PanelBackup.partitionLegacy(includeEmptyDc: Boolean = true): Map<Universe, PanelBackup> {

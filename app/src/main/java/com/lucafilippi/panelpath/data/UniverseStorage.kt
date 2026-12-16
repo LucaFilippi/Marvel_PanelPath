@@ -22,6 +22,8 @@ internal class UniverseStorage(
 
     fun database(universe: Universe) = databases(universe)
 
+    val reading = GlobalReading(::database)
+
     private fun repository(universe: Universe) = BackupRepository(database(universe), version)
 
     suspend fun initialize() = withContext(Dispatchers.IO) {
@@ -36,7 +38,30 @@ internal class UniverseStorage(
                 applyImport(data, replace)
                 pending.delete()
             }
+            consolidateGoals()
         }
+    }
+
+    // Like profile preferences, shared goals live in the first database. Commit the
+    // destination before clearing legacy rows, so an interrupted copy can be retried.
+    private suspend fun consolidateGoals(expected: GlobalGoals? = null, keep: Set<GoalChoice> = emptySet()) {
+        val marvel = database(Universe.MARVEL)
+        val dc = database(Universe.DC)
+        val legacy = dc.backup().goals()
+        if (legacy.isEmpty()) return
+        val copied = marvel.withTransaction {
+            val state = globalGoals(marvel.backup().goals(), legacy)
+            if (state.conflicts.isNotEmpty() && (expected == null ||
+                    expected.choices.toSet() != state.choices.toSet())) return@withTransaction false
+            marvel.backup().clearGoals()
+            marvel.backup().putGoals(state.selected(keep))
+            true
+        }
+        if (copied) dc.backup().clearGoals()
+    }
+
+    suspend fun chooseGoals(expected: GlobalGoals, keep: Set<GoalChoice>) = operations.withLock {
+        consolidateGoals(expected, keep)
     }
 
     private suspend fun migrateLegacy() {
@@ -64,8 +89,14 @@ internal class UniverseStorage(
 
     private suspend fun snapshot(universes: List<Universe>): UniverseBackup {
         val shared = database(Universe.MARVEL).backup().preferences() ?: BackupPreferences()
-        return UniverseBackup(appVersion = version, preferences = shared,
-            universes = universes.associateWith { repository(it).snapshot().copy(preferences = BackupPreferences()) })
+        val canonical = database(Universe.DC).backup().goals().isEmpty()
+        val goals = database(Universe.MARVEL).backup().goals()
+        return UniverseBackup(appVersion = version, preferences = shared, globalGoals = canonical,
+            universes = universes.associateWith {
+                val rows = repository(it).snapshot()
+                rows.copy(preferences = BackupPreferences(),
+                    goals = if (canonical && universes.size == 1) goals else rows.goals)
+            })
     }
 
     suspend fun import(data: UniverseBackup, replace: Boolean, safetyCopy: (UniverseBackup) -> Unit) {
@@ -78,7 +109,7 @@ internal class UniverseStorage(
                 try {
                     applyImport(data, replace, beforeWrite = {
                         if (replace) safetyCopy(snapshot(data.universes.keys.toList()))
-                        if (data.universes.size > 1) {
+                        if (data.universes.size > 1 || (data.globalGoals && Universe.DC in data.universes)) {
                             pending.write { output ->
                                 output.write(if (replace) 1 else 0)
                                 val writer = output.bufferedWriter(Charsets.UTF_8)
@@ -89,6 +120,7 @@ internal class UniverseStorage(
                         }
                     }, afterDcCommit = { dcCommitted = true })
                     if (prepared) pending.delete()
+                    consolidateGoals()
                 } catch (failure: Throwable) {
                     if (prepared && !dcCommitted) pending.delete()
                     throw failure
@@ -109,8 +141,21 @@ internal class UniverseStorage(
             beforeWrite()
             data.universes.forEach { (universe, rows) ->
                 val repository = repository(universe)
-                if (replace) repository.replace(rows, restorePreferences = false)
-                else repository.import(rows, replace = false)
+                val scoped = data.universes.size == 1
+                val sharedDc = scoped && data.globalGoals && universe == Universe.DC
+                val local = when {
+                    sharedDc -> rows.copy(goals = emptyList())
+                    scoped && !data.globalGoals && universe == Universe.MARVEL && replace ->
+                        rows.copy(goals = (rows.goals + marvel.backup().goals()).distinctBy { it.id })
+                    else -> rows
+                }
+                if (replace) repository.replace(local, restorePreferences = false)
+                else repository.import(local, replace = false)
+                if (sharedDc) {
+                    if (replace) marvel.backup().clearGoals()
+                    val existing = marvel.backup().goals().map { it.id }.toSet()
+                    marvel.backup().putGoals(rows.goals.filter { it.id !in existing })
+                }
             }
             val prefs = marvel.backup().preferences()
             if (replace || prefs?.profileId == null && data.preferences.profileId != null) {

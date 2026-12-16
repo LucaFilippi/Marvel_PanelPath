@@ -22,6 +22,7 @@ internal fun readUniverseBackup(input: InputStream): UniverseBackup {
     val partitions = root.getAsJsonObject("universes")
     val shared = root.getAsJsonObject("preferences")
     val data = UniverseBackup(
+        globalGoals = root.get("globalGoals")?.asBoolean ?: false,
         format = root.get("format").asString,
         appVersion = root.get("appVersion").asString,
         exportedAt = root.get("exportedAt").asString,
@@ -170,15 +171,15 @@ fun writeReadingCsv(data: PanelBackup, output: Writer) = with(output) {
     }
 }
 
-fun writeStatisticsCsv(data: PanelBackup, output: Writer) = with(output) {
+fun writeStatisticsCsv(data: PanelBackup, output: Writer, events: List<ReadingEvent> = data.events) = with(output) {
     csv("metric", "period", "label", "count")
-    val dates = data.events.mapNotNull { it.date() }
+    val dates = events.mapNotNull { it.date() }
     fun counts(metric: String, labels: List<String>) {
         labels.groupingBy { it }.eachCount().toSortedMap().forEach { (period, count) -> csv(metric, period, null, count) }
     }
     counts("day", dates.map { it.toString() })
     counts("week_start_monday", dates.map { weekStart(it).toString() })
-    val months = data.events.mapNotNull { it.date()?.let(YearMonth::from)?.toString() ?: it.readMonth }
+    val months = events.mapNotNull { it.date()?.let(YearMonth::from)?.toString() ?: it.readMonth }
     counts("month", months)
     counts("year", months.map { it.substringBeforeLast('-') })
     counts("weekday", dates.map { it.dayOfWeek.name })
@@ -193,7 +194,7 @@ fun writeStatisticsCsv(data: PanelBackup, output: Writer) = with(output) {
     }
     val ratings = data.issues.mapNotNull { it.rating }.groupingBy { it }.eachCount()
     (0..5).forEach { csv("rating_distribution", null, it, ratings[it] ?: 0) }
-    csv("unknown_reading_date", null, null, data.events.count { it.readDate == null && it.readMonth == null })
+    csv("unknown_reading_date", null, null, events.count { it.readDate == null && it.readMonth == null })
 }
 
 private fun CatalogLinks.valid() = (metron == null || metron > 0) &&

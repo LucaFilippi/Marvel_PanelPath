@@ -103,13 +103,14 @@ import com.lucafilippi.panelpath.data.*
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     val entries by vm.sagaEntries.collectAsStateWithLifecycle()
     val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
-    val readingEvents by vm.readingEvents.collectAsStateWithLifecycle()
+    val historyIssues by vm.historyIssues.collectAsStateWithLifecycle()
+    val readingEvents by vm.globalEvents.collectAsStateWithLifecycle()
     val data = remember(issues, series, sagas, entries, tracked, readingEvents) { readingSnapshot(issues, series, sagas, entries, tracked, readingEvents) }
     var selectedYear by remember { mutableStateOf<Int?>(null) }
     var requireThree by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { PanelHeader(strings.getString(R.string.ui_collection_insights), "", onSettings) }
-        item { FeaturedMetric(strings.getString(R.string.ui_issues_read), data.issuesRead.toString()) }
+        item { FeaturedMetric(strings.getString(R.string.ui_issues_read), data.issuesRead.toString(), strings.getString(R.string.global_reading)) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AnalyticsMetrics(listOf(
@@ -186,7 +187,7 @@ import com.lucafilippi.panelpath.data.*
             }
         }
         item {
-            AnalyticsCard(strings.getString(R.string.ui_reading_activity)) {
+            AnalyticsCard(strings.getString(R.string.global_reading)) {
                 if (data.byMonth.isEmpty()) Text(strings.getString(R.string.ui_monthly_activity_appears_as_you_complete_issues_existing_rec), color = PanelPalette.muted)
                 else {
                     var running = 0
@@ -202,14 +203,20 @@ import com.lucafilippi.panelpath.data.*
                     }
                 }
                 if (data.missingCompletionDates > 0) Text(strings.getString(R.string.ui_older_completed_issues_have_no_completion_date, data.missingCompletionDates), color = PanelPalette.muted)
-                val recent = issues.filter { it.status == ReadingStatus.COMPLETED && it.completedAt != null }
-                    .sortedByDescending { it.completedAt }.take(5)
+                val recent = remember(readingEvents, historyIssues) {
+                    readingEvents.filter { it.readDate != null }
+                        .sortedWith(compareByDescending<ReadingEvent> { it.readDate }
+                            .thenByDescending { it.readTime }.thenByDescending { it.createdAt })
+                        .distinctBy { it.issueId }.take(5).mapNotNull { event ->
+                            historyIssues[event.issueId]?.let { event.id.readingUniverse() to it }
+                        }
+                }
                 if (recent.isNotEmpty()) {
                     Text(strings.getString(R.string.ui_recently_read), fontWeight = FontWeight.Bold)
-                    recent.forEach { issue ->
+                    recent.forEach { (home, issue) ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             CoverArt(issue.image, issue.title, Modifier.size(32.dp, 44.dp))
-                            Text("#${issue.number.ifBlank { "?" }} ${issue.series.ifBlank { issue.title }}", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("${home.label} · #${issue.number.ifBlank { "?" }} ${issue.series.ifBlank { issue.title }}", maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

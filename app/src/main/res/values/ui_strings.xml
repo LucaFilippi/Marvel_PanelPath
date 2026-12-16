@@ -113,7 +113,7 @@
     <string name="ui_daily">Daily</string>
     <string name="ui_daily_average">Daily average</string>
     <string name="ui_daily_record">Daily record</string>
-    <string name="ui_daily_weekly_monthly_and_yearly_goals_reset_each_period_life">Daily, weekly, monthly, and yearly goals reset each period. Lifetime goals use all filtered readings. Forecasts use the observed 30-day pace.</string>
+    <string name="ui_daily_weekly_monthly_and_yearly_goals_reset_each_period_life">Daily, weekly, monthly, and yearly goals reset each period. Lifetime goals use all readings. Forecasts use the observed 30-day pace.</string>
     <string name="ui_dark">Dark</string>
     <string name="ui_dashboard">Dashboard</string>
     <string name="ui_data_backup">Data &amp; Backup</string>
@@ -179,7 +179,7 @@
     <string name="ui_forecasts_are_estimates_the_observed_pace_includes_rereads_a">Forecasts are estimates. The observed pace includes rereads, and remaining issues may take longer to finish.</string>
     <string name="ui_friday">Friday</string>
     <string name="ui_from">From #</string>
-    <string name="ui_goal_progress_follows_all_selected_global_filters">Goal progress follows all selected global filters.</string>
+    <string name="ui_goal_progress_follows_all_selected_global_filters">Goals include all Marvel and DC readings regardless of filters.</string>
     <string name="ui_goals">Goals</string>
     <string name="ui_habits">Habits</string>
     <string name="ui_hide">Hide</string>
@@ -229,7 +229,7 @@
     <string name="ui_log_reading">Log reading</string>
     <string name="ui_log_reading_or_rereading">Log reading or rereading</string>
     <string name="ui_log_recent_readings_or_enter_a_pace_to_run_a_simulation">Log recent readings or enter a pace to run a simulation.</string>
-    <string name="ui_longest_in_this_filter_days">Longest in this filter: %1$d days</string>
+    <string name="ui_longest_in_this_filter_days">Longest streak: %1$d days</string>
     <string name="ui_lowest">Lowest</string>
     <string name="ui_lowest_rated">Lowest Rated</string>
     <string name="ui_made_for_comic_readers">Made for comic readers.</string>
@@ -341,7 +341,7 @@
     <string name="ui_panelpath_backup">PanelPath backup</string>
     <string name="ui_panelpath_currently_uses_the_dark_theme_shown_here">PanelPath currently uses the dark theme shown here.</string>
     <string name="ui_panelpath_uses_the_metron_comic_book_database_to_retrieve_co">PanelPath uses the Metron Comic Book Database to retrieve comic information. To enable online comic search, create a free Metron account and generate your personal API token.</string>
-    <string name="ui_panelpath_will_save_a_local_safety_copy_before_replacing_the">PanelPath will save a local safety copy before replacing the library, history, sagas and preferences.\n\n%1$s</string>
+    <string name="ui_panelpath_will_save_a_local_safety_copy_before_replacing_the">PanelPath will save a local safety copy before replacing the library, history, sagas, preferences and any shared goals being restored.\n\n%1$s</string>
     <string name="ui_paste_a_metron_token_first">Paste a Metron token first.</string>
     <string name="ui_period">Period</string>
     <string name="ui_personal_metron_api_token">Personal Metron API token</string>
@@ -480,7 +480,7 @@
     <string name="ui_start_your_journey">Start your journey</string>
     <string name="ui_start_your_saga">Start your Saga</string>
     <string name="ui_started">Started %1$d</string>
-    <string name="ui_streaks_follow_the_global_filter_choose_all_time_to_see_your">Streaks follow the global filter. Choose All time to see your historical records.</string>
+    <string name="ui_streaks_follow_the_global_filter_choose_all_time_to_see_your">Streaks use your full Marvel and DC history.</string>
     <string name="ui_sunday">Sunday</string>
     <string name="ui_test_connection">Test connection</string>
     <string name="ui_test_connection_580f6">Test Connection</string>
@@ -534,4 +534,6 @@
     <string name="ui_your_stories_your_scores">Your stories, your scores.</string>
     <string name="ui_your_token_is_stored_securely_on_this_device">♙  Your token is stored securely on this device.</string>
     <string name="ui_yyyy_mm_dd">YYYY-MM-DD</string>
+    <string name="global_reading">Global reading · Marvel + DC</string>
+    <string name="choose_global_goals">Select the goals to keep for both publishers. Unchecked goals will be removed.</string>
 </resources>

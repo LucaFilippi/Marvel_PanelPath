@@ -4,9 +4,9 @@
 
 *Seus quadrinhos. Seu universo. Sua jornada.*
 
-O PanelPath é um aplicativo Android gratuito e de código aberto da MOSAIK para acompanhar suas leituras de quadrinhos. Escolha Marvel ou DC, encontre uma série e guarde as próximas edições que quer ler. Cada universo tem biblioteca, sagas, avaliações, histórico e metas próprios.
+O PanelPath é um aplicativo Android gratuito e de código aberto da MOSAIK para acompanhar suas leituras de quadrinhos. Escolha Marvel ou DC, encontre uma série e guarde as próximas edições que quer ler. Cada universo tem biblioteca, sagas e avaliações próprias. O histórico, as sequências e as metas de leitura incluem as duas editoras. Se houver metas diferentes para o mesmo período, escolha quais manter.
 
-[Baixar a beta para Android](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.1-beta) · [Novidades da versão 2.3.1](release%20notes/RELEASE_NOTES_2.3.1-beta.md) · [Histórico de versões](CHANGELOG.md)
+[Baixar a beta para Android](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.4.0-beta) · [Novidades da versão 2.4.0](release%20notes/RELEASE_NOTES_2.4.0-beta.md) · [Histórico de versões](CHANGELOG.md)
 
 ## Da busca à biblioteca
 
@@ -25,11 +25,11 @@ Busque pelo título da série ou pelo número da edição, como em `Amazing Spid
 - **Sagas.** Organize séries e edições avulsas na ordem em que quer ler. Se uma edição aparecer em duas sagas, marcá-la como lida atualiza ambas. **Continuar leitura** abre a próxima edição pendente.
 - **Avaliações.** Dê de zero a cinco estrelas por edição. Uma edição sem avaliação aparece separada de uma que recebeu zero. Expanda uma série para ver as notas que compõem a média.
 - **Painel.** Registre primeiras leituras e releituras, consulte o calendário de atividade e compare seu ritmo com uma meta diária, semanal, mensal ou anual. A previsão estima quando você poderá terminar.
-- **Lembretes.** Crie uma meta diária em **Painel → Metas** e ative os lembretes inteligentes ou noturnos em **Configurações → Notificações**. Os inteligentes aprendem com seus horários recentes de leitura. Os dois tipos verificam se ainda há uma meta diária pendente no universo ativo.
+- **Lembretes.** Crie uma meta diária em **Painel → Metas** e ative os lembretes inteligentes ou noturnos em **Configurações → Notificações**. Os inteligentes aprendem com seus horários recentes de leitura. Os dois tipos verificam se ainda há uma meta diária pendente considerando as duas editoras.
 
 ## Primeiros passos no Android
 
-1. Abra a [página da v2.3.1-beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.1-beta), baixe o APK assinado na seção **Assets** e abra o arquivo no Android 8.0 ou superior. Para manter a coleção ao atualizar, instale por cima da beta oficial anterior.
+1. Abra a [página da v2.4.0-beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.4.0-beta), baixe o APK assinado na seção **Assets** e abra o arquivo no Android 8.0 ou superior. Para manter a coleção ao atualizar, instale por cima da beta oficial anterior.
 2. Escolha português do Brasil ou inglês e selecione um universo. Use o acesso de visitante para experimentar a busca ou comece a biblioteca cadastrando um quadrinho à mão.
 3. Troque de universo em **Configurações**. Para consultar novas versões oficiais, abra **Configurações → Atualizações**. Você pode ler as novidades antes de baixar o APK.
 
@@ -37,7 +37,7 @@ Busque pelo título da série ou pelo número da edição, como em `Amazing Spid
 
 **A busca nos catálogos** precisa de conexão com a internet. Em **Configurações → Provedores de dados**, escolha a ordem de busca e se o app deve tentar outro provedor quando houver falha. O Metron aceita usuário e senha, o Grand Comics Database permite acesso como visitante ou com conta, e o Comic Vine usa uma chave pessoal de API.
 
-**Os backups** funcionam offline. Exporte os dois universos ou apenas um em JSON e confira o conteúdo antes de mesclar ou restaurar. A restauração cria uma cópia de segurança local e substitui apenas os universos presentes no arquivo. Use o CSV para analisar dados do universo ativo. As credenciais dos provedores ficam no aparelho. O PanelPath registra suas leituras e não hospeda páginas de quadrinhos.
+**Os backups** funcionam offline. Exporte os dois universos ou apenas um em JSON e confira o conteúdo antes de mesclar ou restaurar. A restauração cria uma cópia de segurança local e substitui apenas os universos presentes no arquivo. Os novos backups JSON incluem as metas globais mesmo ao exportar uma só editora. Restaurá-los substitui essas metas. O CSV de estatísticas reúne a atividade global e as séries e avaliações da editora ativa. O CSV de dados de leitura abrange a editora ativa. As credenciais dos provedores ficam no aparelho. O PanelPath registra suas leituras e não hospeda páginas de quadrinhos.
 
 ## Compilar a partir do código-fonte
 
