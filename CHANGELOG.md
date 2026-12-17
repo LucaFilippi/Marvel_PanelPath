@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.0-beta — Go to Next Unread
+
+- **Go to Next Unread** keeps your last read, next unread and progress at the top of the series. Tap the button to scroll to the highlighted issue. It stays closed and unread.
+- **Ir para a próxima não lida** mantém a última leitura, a próxima edição e o progresso no topo da série. Toque no botão para rolar até a edição destacada. Ela permanece fechada e não lida.
+
 ## 2.4.0-beta — Global Reading
 
 - Reading history, streaks, goals and reminders now count Marvel and DC together. Libraries, sagas and ratings stay separate.

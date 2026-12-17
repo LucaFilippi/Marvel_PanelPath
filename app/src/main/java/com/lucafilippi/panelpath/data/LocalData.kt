@@ -57,6 +57,8 @@ data class SavedIssue(
     @Transaction suspend fun orderQueue(ids: List<String>) { ids.distinct().forEachIndexed { index, id -> setQueuePosition(id, index) } }
     @Query("SELECT * FROM issues ORDER BY modifiedAt DESC") fun observeAll(): Flow<List<SavedIssue>>
     @Query("SELECT * FROM issues WHERE id = :id LIMIT 1") suspend fun byId(id: String): SavedIssue?
+    @Query("SELECT * FROM issues WHERE metronId IN (:ids)")
+    suspend fun savedCatalogIssues(ids: List<Int>): List<SavedIssue>
     @Query("SELECT * FROM issues WHERE metronId = :id LIMIT 1") suspend fun byMetronId(id: Int): SavedIssue?
     @Query("SELECT * FROM issues WHERE metronId IN (:keys) OR linkedMetronId = :metron OR gcdId = :gcd OR comicVineId = :comicVine")
     suspend fun byCatalogLinks(keys: List<Int>, metron: Int?, gcd: Int?, comicVine: Int?): List<SavedIssue>
@@ -133,6 +135,15 @@ abstract class PanelDatabase : RoomDatabase() {
 class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase? = null) {
     val issues = dao.observeAll()
     suspend fun get(id: String) = dao.byId(id)
+    suspend fun refreshSavedIssues(page: List<CatalogIssue>) {
+        val byId = page.associateBy { it.id }
+        for (batch in byId.keys.chunked(500)) {
+            for (saved in dao.savedCatalogIssues(batch)) {
+                val dto = byId[saved.metronId] ?: continue
+                if (saved.withMetadata(dto).addCatalogLinks(dto.links.withKey(dto.id)) != saved) ensureRemote(dto)
+            }
+        }
+    }
     suspend fun findCatalogIssue(id: Int) = dao.byMetronId(id)
     suspend fun add(issue: SavedIssue, completedNow: Boolean = false): Long {
         if (db == null) return dao.insert(issue)

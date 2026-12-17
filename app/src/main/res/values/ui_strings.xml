@@ -536,4 +536,8 @@
     <string name="ui_yyyy_mm_dd">YYYY-MM-DD</string>
     <string name="global_reading">Global reading · Marvel + DC</string>
     <string name="choose_global_goals">Select the goals to keep for both publishers. Unchecked goals will be removed.</string>
+    <string name="series_go_next_unread">Go to Next Unread</string>
+    <string name="series_last_read">Last read</string>
+    <string name="series_next_unread">Next unread</string>
+    <string name="series_completed">Series completed!</string>
 </resources>

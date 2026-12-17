@@ -62,9 +62,8 @@ internal class GcdProvider(
         val parent = gcdSeries(row)?.takeIf { it.id == type.key(seriesId) }
             ?: throw CatalogRequestException(ProviderError.NOT_FOUND)
         val list = gcdIssuePreviews(row, parent)
-        val from = ((page.toLong() - 1) * 30).coerceIn(0, list.size.toLong()).toInt()
-        val to = (from + 30).coerceAtMost(list.size)
-        Page(list.size, "next".takeIf { to < list.size }, list.subList(from, to))
+        // The response already contains the whole sequence, including specials.
+        Page(list.size, null, if (page == 1) list else emptyList())
     }
 
     override suspend fun issue(id: Int) = strings().catalogCall {

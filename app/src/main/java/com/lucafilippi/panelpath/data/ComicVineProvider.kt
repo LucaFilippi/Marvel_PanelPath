@@ -95,7 +95,7 @@ internal class ComicVineProvider(
         val parent = volume(seriesId) ?: throw CatalogRequestException(ProviderError.NOT_FOUND)
         val size = 30
         val json = request(listOf("issues"), mapOf(
-            "filter" to "volume:$seriesId", "offset" to ((page - 1L) * size).toString(), "limit" to size.toString(),
+            "filter" to "volume:$seriesId", "sort" to "cover_date:asc", "offset" to ((page - 1L) * size).toString(), "limit" to size.toString(),
             "field_list" to ISSUE_FIELDS
         ))
         json.page(page, size, json.objects("results").mapNotNull { vineIssue(it, parent) })

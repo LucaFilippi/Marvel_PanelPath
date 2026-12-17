@@ -469,6 +469,7 @@ internal class PanelViewModel(
     fun loadMoreIssues() {
         if (seriesBusy.value || !issuesHasNext.value) return
         val id = seriesId
+        seriesFailure.value = null
         seriesBusy.value = true
         seriesJob = viewModelScope.launch {
             try { fetchIssuePage(id) }
@@ -479,11 +480,13 @@ internal class PanelViewModel(
     private suspend fun fetchIssuePage(id: Int) {
         when (val result = catalog.issues(id, issuePage + 1, universe)) {
             is ApiResult.Success -> {
+                currentCoroutineContext().ensureActive()
+                val previousSize = seriesIssues.value.size
                 issuePage++
                 seriesIssues.value = (seriesIssues.value + result.value.results).distinctBy { it.id }
-                issuesHasNext.value = result.value.next != null
+                issuesHasNext.value = result.value.next != null && seriesIssues.value.size > previousSize
                 sagaRepo.fillSeriesCover(id, result.value.results.firstOrNull()?.image)
-                result.value.results.forEach { if (library.findCatalogIssue(it.id) != null) library.ensureRemote(it) }
+                library.refreshSavedIssues(result.value.results)
             }
             is ApiResult.Failure -> seriesFailure.value = result.message
         }

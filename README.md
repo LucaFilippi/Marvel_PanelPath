@@ -6,7 +6,7 @@
 
 PanelPath is a free, open-source Android app by MOSAIK for keeping track of the comics you read. Pick Marvel or DC, find a series, and save the issues you want to read next. Each universe has its own library, sagas and ratings. Reading history, streaks and goals include both publishers. If existing goals differ for the same period, select which ones to keep.
 
-[Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.4.0-beta) · [What's new in 2.4.0](release%20notes/RELEASE_NOTES_2.4.0-beta.md) · [Changelog](CHANGELOG.md)
+[Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.5.0-beta) · [What's new in 2.5.0](release%20notes/RELEASE_NOTES_2.5.0-beta.md) · [Changelog](CHANGELOG.md)
 
 ## From discovery to your shelf
 
@@ -24,12 +24,13 @@ Search by series title or issue number, such as `Amazing Spider-Man #1`. Save a 
 
 - **Sagas.** Put series and individual issues in reading order. If an issue appears in two sagas, marking it read updates both. **Continue Reading** opens the next unfinished issue.
 - **Ratings.** Give an issue zero to five stars. An unrated issue stays distinct from a zero-star review. Expand a series to see which issues shaped its average.
+- **Go to Next Unread** keeps your last read, next unread and progress at the top of the series. Tap the button to scroll to the highlighted issue. It stays closed and unread.
 - **Dashboard.** Log first readings and rereads, explore the activity calendar, and compare your pace with a daily, weekly, monthly, or yearly goal. The forecast estimates when you might finish.
 - **Reminders.** Set a daily goal under **Dashboard → Goals**, then enable smart or evening reminders under **Settings → Notifications**. Smart reminders learn from recent reading times. Both types check for unfinished daily goals across both publishers.
 
 ## Get started on Android
 
-1. Open the [v2.4.0-beta release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.4.0-beta), download the signed APK under **Assets**, and open it on Android 8.0 or newer. To keep your collection when upgrading, install over your previous official beta.
+1. Open the [v2.5.0-beta release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.5.0-beta), download the signed APK under **Assets**, and open it on Android 8.0 or newer. To keep your collection when upgrading, install over your previous official beta.
 2. Choose English or Brazilian Portuguese, then select a universe. Choose guest access to try catalog search or start your library with a manual entry.
 3. Switch universes in **Settings**. To check for another official build, open **Settings → Updates**. You can read the release notes before downloading the APK.
 

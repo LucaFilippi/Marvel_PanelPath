@@ -12,6 +12,7 @@ class LibraryRepositoryTest {
         override suspend fun queuedIssues() = state.value.filter { it.queued }.sortedBy { it.queuePosition }
         override fun observeAll(): Flow<List<SavedIssue>> = state
         override suspend fun byId(id: String) = state.value.find { it.id == id }
+        override suspend fun savedCatalogIssues(ids: List<Int>) = state.value.filter { it.metronId in ids }
         override suspend fun byMetronId(id: Int) = state.value.find { it.metronId == id }
         override suspend fun byCatalogLinks(keys: List<Int>, metron: Int?, gcd: Int?, comicVine: Int?) =
             state.value.filter { row -> row.catalogLinks().keys().any(keys::contains) }
