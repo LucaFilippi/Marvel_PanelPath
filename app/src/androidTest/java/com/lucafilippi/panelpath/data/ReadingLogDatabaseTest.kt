@@ -16,7 +16,7 @@ import java.time.*
 class ReadingLogDatabaseTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun open(name: String) = Room.databaseBuilder(context, PanelDatabase::class.java, name)
-        .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7).build()
+        .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8).build()
 
     @Test fun habitsTrackLocalCompletionsAndFollowUndoButExcludeRestoredOrBackdatedEvents() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, PanelDatabase::class.java).build()

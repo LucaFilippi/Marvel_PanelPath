@@ -102,7 +102,7 @@ internal class ComicVineProvider(
     }
 
     override suspend fun issue(id: Int) = strings().catalogCall {
-        val row = request(listOf("issue", "4000-$id"), mapOf("field_list" to ISSUE_FIELDS)).obj("results")
+        val row = request(listOf("issue", "4000-$id"), mapOf("field_list" to "$ISSUE_FIELDS,person_credits")).obj("results")
             ?.takeIf { it.int("id") == id } ?: throw CatalogRequestException(ProviderError.NOT_FOUND)
         val parent = row.obj("volume")?.int("id")?.positiveId()?.let { volume(it) }
             ?: throw CatalogRequestException(ProviderError.NOT_FOUND)
@@ -134,7 +134,7 @@ internal fun vineIssue(row: JsonObject, parent: CatalogSeries): CatalogIssue? {
         CatalogIssueSeries(parent.id, parent.series, parent.publisher, yearBegan = parent.yearBegan),
         row.text("issue_number"), row.text("name"), vineCover(row),
         row.text("cover_date") ?: row.text("store_date"), row.text("deck") ?: row.text("description")?.plainText(),
-        parent.publisher, CatalogLinks(comicVine = id))
+        parent.publisher, CatalogLinks(comicVine = id), credits = row.objects("person_credits").creatorCredits())
 }
 
 private fun vineCover(row: JsonObject) = row.obj("image")?.let {

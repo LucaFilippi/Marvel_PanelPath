@@ -175,14 +175,13 @@ class BackupRepository(private val db: PanelDatabase, private val version: Strin
         }
         incoming.issues.forEach { row ->
             val current = issuesById[issueIds.getValue(row.id)] ?: return@forEach
-            val rating = if (current.rating == null || (row.rating != null && (row.ratingUpdatedAt ?: 0) > (current.ratingUpdatedAt ?: 0))) row else current
-            db.issues().update(current.copy(title = current.title.validTitle() ?: row.title.validTitle() ?: current.title,
+            db.issues().update(current.mergeRatings(row).copy(title = current.title.validTitle() ?: row.title.validTitle() ?: current.title,
                 series = current.series.validTitle() ?: row.series.validTitle() ?: current.series,
                 inLibrary = current.inLibrary || row.inLibrary, queued = current.queued || (row.queued && current.status != ReadingStatus.COMPLETED),
                 queuePosition = if (current.queued) current.queuePosition else row.queuePosition,
-                rating = rating.rating, ratingUpdatedAt = rating.ratingUpdatedAt,
+                credits = current.mergeCredits(row.credits, row.coverVariant),
                 year = current.year ?: row.year, volume = current.volume ?: row.volume, publicationDate = current.publicationDate ?: row.publicationDate,
-                image = current.image ?: row.image, description = current.description ?: row.description, publisher = current.publisher ?: row.publisher,
+                image = current.image ?: row.image?.takeUnless { current.differentVariant(row.coverVariant) }, description = current.description ?: row.description, publisher = current.publisher ?: row.publisher,
                 metronSeriesId = current.metronSeriesId ?: row.metronSeriesId,
                 coverVariant = current.coverVariant ?: row.coverVariant,
                 seriesStartYear = current.seriesStartYear ?: row.seriesStartYear).addCatalogLinks(row.catalogLinks()))

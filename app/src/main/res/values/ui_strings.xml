@@ -4,7 +4,6 @@
     <string name="ui_1_weekly_and_monthly_averages_use_the_daily_average_7_and_30">¹ Weekly and monthly averages use the daily average × 7 and × 30.44. Records follow the filter and may include partial weeks or months.</string>
     <string name="ui_30_day_moving_average">30-day moving average</string>
     <string name="ui_5_from_issues">%1$d: %2$s / 5 from %3$d issues</string>
-    <string name="ui_5_stars">%1$d / 5 stars</string>
     <string name="ui_7_day_moving_average">7-day moving average</string>
     <string name="ui_a_end_yyyy_mm_dd">A: end YYYY-MM-DD</string>
     <string name="ui_a_start_yyyy_mm_dd">A: start YYYY-MM-DD</string>
@@ -183,7 +182,6 @@
     <string name="ui_goals">Goals</string>
     <string name="ui_habits">Habits</string>
     <string name="ui_hide">Hide</string>
-    <string name="ui_highest">Highest</string>
     <string name="ui_highest_rated">Highest Rated</string>
     <string name="ui_import">Import</string>
     <string name="ui_import_backup">Import Backup</string>
@@ -230,7 +228,6 @@
     <string name="ui_log_reading_or_rereading">Log reading or rereading</string>
     <string name="ui_log_recent_readings_or_enter_a_pace_to_run_a_simulation">Log recent readings or enter a pace to run a simulation.</string>
     <string name="ui_longest_in_this_filter_days">Longest streak: %1$d days</string>
-    <string name="ui_lowest">Lowest</string>
     <string name="ui_lowest_rated">Lowest Rated</string>
     <string name="ui_made_for_comic_readers">Made for comic readers.</string>
     <string name="ui_maintenance">Maintenance</string>
@@ -284,7 +281,6 @@
     <string name="ui_next_year">Next year ›</string>
     <string name="ui_no_activity_to_compare_reading_habits">No activity to compare reading habits.</string>
     <string name="ui_no_comics_with_this_status">No comics with this status.</string>
-    <string name="ui_no_completed_issues_waiting_for_a_rating">No completed issues waiting for a rating.</string>
     <string name="ui_no_connection_to_metron_check_your_internet_access">No connection to Metron. Check your internet access.</string>
     <string name="ui_no_data_for_this_period">No data for this period.</string>
     <string name="ui_no_deadline">No deadline</string>
@@ -302,7 +298,6 @@
     <string name="ui_no_percentage_baseline_b_0">no percentage baseline (B = 0)</string>
     <string name="ui_no_prior_baseline">no prior baseline</string>
     <string name="ui_no_prior_baseline_22336">No prior baseline</string>
-    <string name="ui_no_rated_issues_yet">No rated issues yet.</string>
     <string name="ui_no_reading_times_for_this_filter">No reading times for this filter.</string>
     <string name="ui_no_series_have_three_rated_issues_yet">No series have three rated issues yet.</string>
     <string name="ui_no_series_match_this_filter">No series match this filter.</string>
@@ -313,7 +308,6 @@
     <string name="ui_not_connected">○  Not connected</string>
     <string name="ui_not_enough_reading_activity_to_estimate">not enough reading activity to estimate</string>
     <string name="ui_not_rated">Not Rated</string>
-    <string name="ui_not_rated_4d592">Not rated</string>
     <string name="ui_not_started">Not Started</string>
     <string name="ui_numeric_issue_range">Numeric issue range</string>
     <string name="ui_of_issues">%1$d of %2$d issues</string>
@@ -394,7 +388,6 @@
     <string name="ui_readings_day">%1$s readings/day</string>
     <string name="ui_readings_distinct_comics">%1$d readings · %2$d distinct comics</string>
     <string name="ui_readings_view_details">%1$s: %2$s readings. View details</string>
-    <string name="ui_recent">Recent</string>
     <string name="ui_recently_read">Recently read</string>
     <string name="ui_recover_missing_series_and_issue_titles">Recover missing series and issue titles</string>
     <string name="ui_reference_period">Reference period</string>

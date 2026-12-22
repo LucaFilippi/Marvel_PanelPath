@@ -1,0 +1,28 @@
+<resources>
+    <string name="ratings_your">SUA AVALIAÇÃO</string>
+    <string name="ratings_overall">Geral</string>
+    <string name="ratings_story">Roteiro</string>
+    <string name="ratings_interior">Arte interna</string>
+    <string name="ratings_cover">Capa</string>
+    <string name="ratings_any">Qualquer nota</string>
+    <string name="ratings_all_time">Todo o período</string>
+    <string name="ratings_year">Ano de leitura</string>
+    <string name="ratings_count">Capas avaliadas</string>
+    <string name="ratings_perfect">Capas com cinco estrelas</string>
+    <string name="ratings_top">Melhores capas</string>
+    <string name="ratings_series">Séries com as melhores capas</string>
+    <string name="ratings_publishers">Média de capa por editora</string>
+    <plurals name="ratings_gap">
+        <item quantity="one">Capa − arte interna · %1$d edição com ambas as notas</item>
+        <item quantity="many">Capa − arte interna · %1$d edições com ambas as notas</item>
+        <item quantity="other">Capa − arte interna · %1$d edições com ambas as notas</item>
+    </plurals>
+    <string name="ratings_cover_wins">Capa cinco estrelas, arte interna com nota menor</string>
+    <string name="ratings_art_wins">Arte interna cinco estrelas, capa com nota menor</string>
+    <string name="ratings_no_cover">Avalie uma capa para ver suas favoritas aqui.</string>
+    <string name="ratings_scope">Notas atuais das edições lidas no ano. Releituras contam uma só vez.</string>
+    <string name="ratings_empty">Escolha qualquer categoria</string>
+    <string name="ratings_progress">%1$d de 4 avaliadas</string>
+    <string name="ratings_wrapped">PanelPath Wrapped</string>
+    <string name="ratings_pair">Capa %1$d · Arte interna %2$d</string>
+</resources>

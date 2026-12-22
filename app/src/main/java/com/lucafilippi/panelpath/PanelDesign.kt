@@ -211,12 +211,16 @@ private val panelTypography = Typography(
     url: String?,
     title: String,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    cacheOnly: Boolean = false,
+    shared: coil.compose.AsyncImagePainter? = null
 ) {
     val strings = LocalContext.current.resources
     val context = LocalContext.current
-    val request = remember(context, url) {
-        ImageRequest.Builder(context).data(url).crossfade(180).build()
+    val request = remember(context, url, cacheOnly) {
+        ImageRequest.Builder(context).data(url).crossfade(180).apply {
+            if (cacheOnly) networkCachePolicy(coil.request.CachePolicy.DISABLED)
+        }.build()
     }
     var loaded by remember(request) { mutableStateOf(false) }
     Box(
@@ -225,11 +229,13 @@ private val panelTypography = Typography(
         ),
         contentAlignment = Alignment.Center
     ) {
-        if (!loaded) {
+        if (!loaded && shared?.state !is coil.compose.AsyncImagePainter.State.Success) {
             Text(title.trim().take(1).uppercase(), style = MaterialTheme.typography.headlineLarge,
                 color = PanelPalette.accent)
         }
-        if (!url.isNullOrBlank()) {
+        if (shared != null) {
+            Image(shared, strings.getString(R.string.ui_cover_324e9, title), Modifier.matchParentSize(), contentScale = contentScale)
+        } else if (!url.isNullOrBlank()) {
             AsyncImage(
                 model = request,
                 contentDescription = strings.getString(R.string.ui_cover_324e9, title),
@@ -306,14 +312,25 @@ private val panelTypography = Typography(
     }
 }
 
-@Composable internal fun ComicHero(title: String, image: String?, metadata: String) {
+// Both locations draw the same request, even on a cold cache.
+@Composable internal fun rememberIssueCover(url: String?): coil.compose.AsyncImagePainter? {
+    if (url.isNullOrBlank()) return null
+    val context = LocalContext.current
+    val width = with(androidx.compose.ui.platform.LocalDensity.current) { 190.dp.roundToPx() }
+    return coil.compose.rememberAsyncImagePainter(remember(context, url, width) {
+        ImageRequest.Builder(context).data(url).size(width, width * 3 / 2).crossfade(180).build()
+    })
+}
+
+@Composable internal fun ComicHero(title: String, image: String?, metadata: String,
+    shared: coil.compose.AsyncImagePainter? = null) {
     EditorialPanel {
         Column(
             Modifier.fillMaxWidth().padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CoverArt(image, title, Modifier.widthIn(max = 190.dp).fillMaxWidth().aspectRatio(0.68f), ContentScale.Fit)
+            CoverArt(image, title, Modifier.widthIn(max = 190.dp).fillMaxWidth().aspectRatio(0.68f), ContentScale.Fit, shared = shared)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineMedium)
                 if (metadata.isNotBlank()) Text(metadata, color = PanelPalette.muted, style = MaterialTheme.typography.labelLarge)

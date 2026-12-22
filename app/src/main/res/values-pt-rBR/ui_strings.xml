@@ -4,7 +4,6 @@
     <string name="ui_1_weekly_and_monthly_averages_use_the_daily_average_7_and_30">¹ As médias semanal e mensal usam a média diária × 7 e × 30,44. Os recordes seguem o filtro e podem incluir semanas ou meses parciais.</string>
     <string name="ui_30_day_moving_average">Média móvel de 30 dias</string>
     <string name="ui_5_from_issues">%1$d: %2$s de 5 em %3$d edições</string>
-    <string name="ui_5_stars">%1$d de 5 estrelas</string>
     <string name="ui_7_day_moving_average">Média móvel de 7 dias</string>
     <string name="ui_a_end_yyyy_mm_dd">A: fim AAAA-MM-DD</string>
     <string name="ui_a_start_yyyy_mm_dd">A: início AAAA-MM-DD</string>
@@ -183,7 +182,6 @@
     <string name="ui_goals">Metas</string>
     <string name="ui_habits">Hábitos</string>
     <string name="ui_hide">Ocultar</string>
-    <string name="ui_highest">Maiores notas</string>
     <string name="ui_highest_rated">Mais bem avaliadas</string>
     <string name="ui_import">Importar</string>
     <string name="ui_import_backup">Importar backup</string>
@@ -230,7 +228,6 @@
     <string name="ui_log_reading_or_rereading">Registrar leitura ou releitura</string>
     <string name="ui_log_recent_readings_or_enter_a_pace_to_run_a_simulation">Registre leituras recentes ou informe um ritmo para simular.</string>
     <string name="ui_longest_in_this_filter_days">Maior sequência: %1$d dias</string>
-    <string name="ui_lowest">Menores notas</string>
     <string name="ui_lowest_rated">Menos bem avaliadas</string>
     <string name="ui_made_for_comic_readers">Feito para quem lê quadrinhos.</string>
     <string name="ui_maintenance">Manutenção</string>
@@ -284,7 +281,6 @@
     <string name="ui_next_year">Próximo ano ›</string>
     <string name="ui_no_activity_to_compare_reading_habits">Sem atividade para comparar hábitos.</string>
     <string name="ui_no_comics_with_this_status">Nenhum quadrinho com este status.</string>
-    <string name="ui_no_completed_issues_waiting_for_a_rating">Nenhuma edição concluída aguarda avaliação.</string>
     <string name="ui_no_connection_to_metron_check_your_internet_access">Sem conexão com o Metron. Verifique o acesso à internet.</string>
     <string name="ui_no_data_for_this_period">Sem dados neste período.</string>
     <string name="ui_no_deadline">Sem prazo definido</string>
@@ -302,7 +298,6 @@
     <string name="ui_no_percentage_baseline_b_0">sem base percentual (B = 0)</string>
     <string name="ui_no_prior_baseline">sem base anterior</string>
     <string name="ui_no_prior_baseline_22336">Sem base anterior</string>
-    <string name="ui_no_rated_issues_yet">Nenhuma edição avaliada ainda.</string>
     <string name="ui_no_reading_times_for_this_filter">Horários indisponíveis neste filtro.</string>
     <string name="ui_no_series_have_three_rated_issues_yet">Nenhuma série tem três edições avaliadas ainda.</string>
     <string name="ui_no_series_match_this_filter">Nenhuma série corresponde a este filtro.</string>
@@ -313,7 +308,6 @@
     <string name="ui_not_connected">○ Sem conexão</string>
     <string name="ui_not_enough_reading_activity_to_estimate">ritmo insuficiente para estimar</string>
     <string name="ui_not_rated">Sem avaliação</string>
-    <string name="ui_not_rated_4d592">Sem avaliação</string>
     <string name="ui_not_started">Não iniciada</string>
     <string name="ui_numeric_issue_range">Intervalo de edições por número</string>
     <string name="ui_of_issues">%1$d de %2$d edições</string>
@@ -394,7 +388,6 @@
     <string name="ui_readings_day">%1$s leituras/dia</string>
     <string name="ui_readings_distinct_comics">%1$d leituras · %2$d quadrinhos únicos</string>
     <string name="ui_readings_view_details">%1$s: %2$s leituras. Ver detalhes</string>
-    <string name="ui_recent">Recentes</string>
     <string name="ui_recently_read">Lidos recentemente</string>
     <string name="ui_recover_missing_series_and_issue_titles">Recupere títulos ausentes de edições e séries</string>
     <string name="ui_reference_period">Período de referência</string>

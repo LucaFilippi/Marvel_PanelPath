@@ -339,8 +339,12 @@ internal class PanelViewModel(
     }
     fun setStatus(issue: SavedIssue, status: ReadingStatus) { bulkAction(listOf(issue), if (status == ReadingStatus.COMPLETED) "Read" else if (status == ReadingStatus.WANT_TO_READ) "Unread" else "Reading") }
 
-    fun rate(issue: SavedIssue, rating: Int?) = viewModelScope.launch { library.setRating(issue, rating) }
-    fun rateRemote(issue: CatalogIssue, rating: Int?) = viewModelScope.launch { library.setRating(library.ensureRemote(issue), rating) }
+    fun rate(issue: SavedIssue, category: RatingCategory, rating: Int?) = viewModelScope.launch {
+        library.setRating(issue, rating, category)
+    }
+    fun rateRemote(issue: CatalogIssue, category: RatingCategory, rating: Int?) = viewModelScope.launch {
+        library.setRating(library.ensureRemote(issue), rating, category)
+    }
     fun setRemoteStatus(issue: CatalogIssue, status: ReadingStatus) = viewModelScope.launch {
         val canonical = library.ensureRemote(issue); library.setStatus(canonical, status); sagaRepo.recordIssueActivity(canonical.id)
     }

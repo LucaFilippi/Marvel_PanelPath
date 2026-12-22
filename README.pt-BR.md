@@ -6,7 +6,7 @@
 
 O PanelPath é um aplicativo Android gratuito e de código aberto da MOSAIK para acompanhar suas leituras de quadrinhos. Escolha Marvel ou DC, encontre uma série e guarde as próximas edições que quer ler. Cada universo tem biblioteca, sagas e avaliações próprias. O histórico, as sequências e as metas de leitura incluem as duas editoras. Se houver metas diferentes para o mesmo período, escolha quais manter.
 
-[Baixar a beta para Android](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.5.0-beta) · [Novidades da versão 2.5.0](release%20notes/RELEASE_NOTES_2.5.0-beta.md) · [Histórico de versões](CHANGELOG.md)
+[Baixar a beta para Android](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.6.0-beta) · [Novidades da versão 2.6.0](release%20notes/RELEASE_NOTES_2.6.0-beta.md) · [Histórico de versões](CHANGELOG.md)
 
 ## Da busca à biblioteca
 
@@ -20,17 +20,18 @@ Busque pelo título da série ou pelo número da edição, como em `Amazing Spid
 
 | Organize uma saga | Avalie uma edição | Consulte sua atividade |
 | :---: | :---: | :---: |
-| [<img src="docs/screenshots/sagas.jpeg" width="220" alt="Duas sagas personalizadas com barras de progresso">](docs/screenshots/sagas.jpeg) | [<img src="docs/screenshots/ratings.jpeg" width="220" alt="Série expandida com notas por edição">](docs/screenshots/ratings.jpeg) | [<img src="docs/screenshots/activity.jpeg" width="220" alt="Gráfico de leituras e calendário de atividade">](docs/screenshots/activity.jpeg) |
+| [<img src="docs/screenshots/sagas.jpeg" width="220" alt="Duas sagas personalizadas com barras de progresso">](docs/screenshots/sagas.jpeg) | [<img src="docs/screenshots/ratings-260.png" width="220" alt="Geral e Roteiro com quatro estrelas, Arte interna com três e Capa com cinco">](docs/screenshots/ratings-260.png) | [<img src="docs/screenshots/activity.jpeg" width="220" alt="Gráfico de leituras e calendário de atividade">](docs/screenshots/activity.jpeg) |
 
 - **Sagas.** Organize séries e edições avulsas na ordem em que quer ler. Se uma edição aparecer em duas sagas, marcá-la como lida atualiza ambas. **Continuar leitura** abre a próxima edição pendente.
-- **Avaliações.** Dê de zero a cinco estrelas por edição. Uma edição sem avaliação aparece separada de uma que recebeu zero. Expanda uma série para ver as notas que compõem a média.
+- **Avaliações detalhadas.** Dê notas independentes de 0 a 5 para **Geral**, **Roteiro**, **Arte interna** e **Capa**. Toque em **×** para apagar só aquela nota. Zero conta como nota. Qualquer linha pode ficar em branco, inclusive Geral. As notas antigas ficam em Geral.
+- **PanelPath Wrapped.** Em **Painel → Coleção**, veja as melhores capas e séries, o total de capas com cinco estrelas e as médias por editora. Escolha o ano de leitura ou todo o período. Cada edição conta uma vez por ano, com as notas atuais. Todo o período inclui capas avaliadas antes da leitura. A diferença média entre capa e arte interna considera apenas edições com as duas notas. Quando uma delas recebe cinco estrelas e a outra fica abaixo, a edição aparece nos destaques.
 - **Ir para a próxima não lida** mantém a última leitura, a próxima edição e o progresso no topo da série. Toque no botão para rolar até a edição destacada. Ela permanece fechada e não lida.
 - **Painel.** Registre primeiras leituras e releituras, consulte o calendário de atividade e compare seu ritmo com uma meta diária, semanal, mensal ou anual. A previsão estima quando você poderá terminar.
 - **Lembretes.** Crie uma meta diária em **Painel → Metas** e ative os lembretes inteligentes ou noturnos em **Configurações → Notificações**. Os inteligentes aprendem com seus horários recentes de leitura. Os dois tipos verificam se ainda há uma meta diária pendente considerando as duas editoras.
 
 ## Primeiros passos no Android
 
-1. Abra a [página da v2.5.0-beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.5.0-beta), baixe o APK assinado na seção **Assets** e abra o arquivo no Android 8.0 ou superior. Para manter a coleção ao atualizar, instale por cima da beta oficial anterior.
+1. Abra a [página da v2.6.0-beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.6.0-beta), baixe o APK assinado na seção **Assets** e abra o arquivo no Android 8.0 ou superior. Para manter a coleção ao atualizar, instale por cima da beta oficial anterior.
 2. Escolha português do Brasil ou inglês e selecione um universo. Use o acesso de visitante para experimentar a busca ou comece a biblioteca cadastrando um quadrinho à mão.
 3. Troque de universo em **Configurações**. Para consultar novas versões oficiais, abra **Configurações → Atualizações**. Você pode ler as novidades antes de baixar o APK.
 

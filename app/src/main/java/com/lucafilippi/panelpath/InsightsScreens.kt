@@ -1,6 +1,5 @@
 package com.lucafilippi.panelpath
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,65 +27,86 @@ import com.lucafilippi.panelpath.data.*
     val issues by vm.issues.collectAsStateWithLifecycle()
     val savedSeries by vm.savedSeries.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableIntStateOf(0) }
-    var sort by rememberSaveable { mutableIntStateOf(0) }
+    var sort by rememberSaveable { mutableIntStateOf(2) }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
-    val groups = remember(issues, savedSeries) { seriesRatings(issues, savedSeries) }
-    val shown = remember(groups, filter, sort) {
+    var category by rememberSaveable { mutableStateOf<RatingCategory?>(null) }
+    val groups = remember(issues, savedSeries, category) {
+        seriesRatings(issues, savedSeries, category ?: RatingCategory.OVERALL)
+    }
+    fun SavedIssue.matchesRating() = category?.let { score(it) != null } ?: hasRating
+    val shown = remember(groups, filter, sort, category) {
         groups.filter { group -> when (filter) {
-            0 -> group.rated.isNotEmpty()
-            1 -> group.issues.any { it.rating == null }
+            0 -> group.issues.any { it.matchesRating() }
+            1 -> group.issues.any { !it.matchesRating() }
             else -> true
         } }.let { list -> when (sort) {
             0 -> list.sortedWith(compareByDescending<SeriesRating> { it.average }.thenBy { it.title })
             1 -> list.sortedWith(compareBy<SeriesRating> { it.average ?: Double.MAX_VALUE }.thenBy { it.title })
-            2 -> list.sortedByDescending { it.latestRating }
+            2 -> list.sortedByDescending { group ->
+                if (category != null) group.latestRating else group.issues.maxOf { issue ->
+                    RatingCategory.entries.maxOf { if (issue.score(it) == null) 0L else issue.scoredAt(it) ?: 0L }
+                }
+            }
             3 -> list.sortedBy { it.title.lowercase() }
             else -> list.sortedWith(compareBy<SeriesRating> { it.year ?: Int.MAX_VALUE }.thenBy { it.title })
         } }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         PanelHeader(strings.getString(R.string.ui_my_ratings), strings.getString(R.string.ui_your_stories_your_scores), onSettings)
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            AnalyticsChoice(strings.getString(R.string.ui_rating), category, listOf(null) + RatingCategory.entries,
+                { it?.label(strings) ?: strings.getString(R.string.ratings_any) }) {
+                category = it
+                if (it == null && sort < 2) sort = 2
+            }
             listOf(strings.getString(R.string.ui_rated), strings.getString(R.string.ui_not_rated), strings.getString(R.string.ui_all)).forEachIndexed { index, option ->
                 FilterChip(filter == index, onClick = { filter = index }, label = { Text(option) })
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             listOf(strings.getString(R.string.ui_highest_rated), strings.getString(R.string.ui_lowest_rated), strings.getString(R.string.ui_most_recent), strings.getString(R.string.ui_alphabetical), strings.getString(R.string.ui_publication_year)).forEachIndexed { index, option ->
-                FilterChip(sort == index, onClick = { sort = index }, label = { Text(option) })
+                if (category != null || index >= 2) FilterChip(sort == index, onClick = { sort = index }, label = { Text(option) })
             }
         }
         if (shown.isEmpty()) Text(if (filter == 0) strings.getString(R.string.ui_rate_your_first_comic_to_build_your_collection) else strings.getString(R.string.ui_no_series_match_this_filter), color = PanelPalette.muted, modifier = Modifier.padding(top = 24.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            items(shown, key = { it.key }) { group ->
-                Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
-                    Column {
-                        Row(Modifier.fillMaxWidth().clickable { expanded[group.key] = expanded[group.key] != true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            CoverArt(group.cover, group.title, Modifier.size(58.dp, 78.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(group.title + (group.year?.let { " ($it)" } ?: ""), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(group.average?.let { strings.getString(R.string.ui_average_5, it.display(strings)) } ?: strings.getString(R.string.ui_not_rated),
-                                    color = if (group.average != null) PanelPalette.gold else PanelPalette.muted)
-                                Text(strings.getString(R.string.ui_of_issues_rated, group.rated.size, group.knownCount ?: group.issues.size, if (group.knownCount != null && group.completed >= group.knownCount) strings.getString(R.string.ui_completed) else strings.getString(R.string.ui_read, group.completed)), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-                            }
-                            Icon(if (expanded[group.key] == true) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = if (expanded[group.key] == true) strings.getString(R.string.ui_collapse) else strings.getString(R.string.ui_expand))
-                        }
-                        AnimatedVisibility(expanded[group.key] == true) {
-                            Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                                val rows = if (filter == 1) group.issues.filter { it.rating == null } else group.issues
-                                rows.forEach { issue ->
-                                    HorizontalDivider(color = PanelPalette.border)
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        CoverArt(issue.image, issue.title, Modifier.size(34.dp, 45.dp))
-                                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                                            Text("#${issue.number.ifBlank { "?" }} · ${issue.title}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${issue.status.label()} · ${issue.rating?.let { "$it / 5" } ?: strings.getString(R.string.ui_not_rated)}", color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        TextButton(onClick = { onIssue(issue.id) }) { Text(strings.getString(R.string.ui_open)) }
+            shown.forEach { group ->
+                item(key = "series:${group.key}") {
+                    Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
+                        Column {
+                            Row(Modifier.fillMaxWidth().clickable { expanded[group.key] = expanded[group.key] != true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CoverArt(group.cover, group.title, Modifier.size(58.dp, 78.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(group.title + (group.year?.let { " ($it)" } ?: ""), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    val averages = (category?.let { listOf(it) } ?: RatingCategory.entries).mapNotNull { key ->
+                                        val values = group.issues.mapNotNull { it.score(key) }
+                                        if (values.isEmpty()) null else "${key.label(strings)} ${values.average().display(strings)} ★"
                                     }
-                                    RatingPicker(issue.rating) { vm.rate(issue, it) }
+                                    Text(averages.joinToString(" · ").ifEmpty { strings.getString(R.string.ui_not_rated) },
+                                        style = MaterialTheme.typography.bodySmall, color = PanelPalette.gold)
+                                    Text(strings.getString(R.string.ui_of_issues_rated, group.issues.count { it.matchesRating() }, group.knownCount ?: group.issues.size, if (group.knownCount != null && group.completed >= group.knownCount) strings.getString(R.string.ui_completed) else strings.getString(R.string.ui_read, group.completed)), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                                 }
+                                Icon(if (expanded[group.key] == true) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = if (expanded[group.key] == true) strings.getString(R.string.ui_collapse) else strings.getString(R.string.ui_expand))
+                            }
+                        }
+                    }
+                }
+                if (expanded[group.key] == true) {
+                    val rows = if (filter == 1) group.issues.filter { !it.matchesRating() } else group.issues
+                    items(rows, key = { "issue:${it.id}" }) { issue ->
+                        Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    CoverArt(issue.image, issue.title, Modifier.size(48.dp, 70.dp))
+                                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                                        Text("#${issue.number.ifBlank { "?" }} · ${issue.title}", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(issue.coverVariant ?: issue.status.label(), color = PanelPalette.muted,
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    TextButton(onClick = { onIssue(issue.id) }) { Text(strings.getString(R.string.ui_open)) }
+                                }
+                                RatingRows(issue, issue.credits) { key, value -> vm.rate(issue, key, value) }
                             }
                         }
                     }
@@ -105,11 +125,23 @@ import com.lucafilippi.panelpath.data.*
     val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
     val historyIssues by vm.historyIssues.collectAsStateWithLifecycle()
     val readingEvents by vm.globalEvents.collectAsStateWithLifecycle()
-    val data = remember(issues, series, sagas, entries, tracked, readingEvents) { readingSnapshot(issues, series, sagas, entries, tracked, readingEvents) }
+    val localEvents by vm.readingEvents.collectAsStateWithLifecycle()
+    var category by rememberSaveable { mutableStateOf(RatingCategory.OVERALL) }
+    val data = remember(issues, series, sagas, entries, tracked, readingEvents, category) {
+        readingSnapshot(issues, series, sagas, entries, tracked, readingEvents, category)
+    }
     var selectedYear by remember { mutableStateOf<Int?>(null) }
     var requireThree by rememberSaveable { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { PanelHeader(strings.getString(R.string.ui_collection_insights), "", onSettings) }
+        item { RatingsWrapped(issues, series, localEvents, onIssue, onSeries) }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RatingCategory.entries.forEach { option ->
+                    FilterChip(category == option, { category = option }, label = { Text(option.label(strings)) })
+                }
+            }
+        }
         item { FeaturedMetric(strings.getString(R.string.ui_issues_read), data.issuesRead.toString(), strings.getString(R.string.global_reading)) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.0-beta — Detailed Ratings
+
+- **Overall, Story, Interior Art and Cover Art** each have an optional 0–5 score. The issue thumbnail shows the cover being rated. Clear one score without changing the other three or your reading history.
+- Compare series and issues by category. PanelPath Wrapped shows cover rankings, publisher averages and cover versus interior comparisons for a reading year or all time.
+- Room 7 → 8 preserves existing Overall scores and adds nullable detail scores in one migration. JSON imports and merges retain cover references and explicit artist roles. Reading and statistics CSVs include all four categories.
+- **Geral, Roteiro, Arte interna e Capa** têm notas opcionais e independentes de 0 a 5. A miniatura mostra a capa avaliada. Apagar uma nota preserva as demais e o histórico de leitura.
+- Compare séries e edições por categoria. O PanelPath Wrapped reúne as melhores capas, médias por editora e diferenças entre capa e arte interna por ano de leitura ou em todo o período.
+- A migração preserva as notas antigas em Geral. Os backups JSON mantêm as referências de capa e os créditos disponíveis. Os dois arquivos CSV incluem as quatro categorias.
+
 ## 2.5.0-beta — Go to Next Unread
 
 - **Go to Next Unread** keeps your last read, next unread and progress at the top of the series. Tap the button to scroll to the highlighted issue. It stays closed and unread.

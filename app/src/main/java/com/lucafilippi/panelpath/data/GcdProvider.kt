@@ -133,7 +133,8 @@ internal fun gcdIssue(row: JsonObject, parent: CatalogSeries): CatalogIssue? {
         series = parent.reference().copy(volume = row.int("volume") ?: parent.volume),
         number = number, issue = title, image = secureImage(row.text("cover")), coverDate = date,
         desc = row.objects("story_set").firstNotNullOfOrNull { it.text("synopsis") } ?: row.text("notes"),
-        publisher = parent.publisher, links = CatalogLinks(gcd = id), variant = variant
+        publisher = parent.publisher, links = CatalogLinks(gcd = id), variant = variant,
+        credits = row.storyCredits()
     )
 }
 

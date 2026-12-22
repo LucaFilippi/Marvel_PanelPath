@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
@@ -468,55 +467,6 @@ import com.lucafilippi.panelpath.data.*
     }
 }
 
-@Composable internal fun RatingPicker(rating: Int?, onRate: (Int?) -> Unit) {
-    val strings = LocalContext.current.resources
-    Column {
-        Text(if (rating == null) strings.getString(R.string.ui_not_rated_4d592) else strings.getString(R.string.ui_5_stars, rating))
-        FlowRow {
-            TextButton(onClick = { onRate(0) }) { Text(strings.getString(R.string.ui_0_stars)) }
-            (1..5).forEach { value ->
-                IconButton(onClick = { onRate(value) }, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Star, contentDescription = strings.getString(R.string.ui_stars, value), tint = if (rating != null && value <= rating) PanelPalette.gold else PanelPalette.muted)
-                }
-            }
-        }
-        if (rating != null) TextButton(onClick = { onRate(null) }) { Text(strings.getString(R.string.ui_clear_rating)) }
-    }
-}
-
-@Composable internal fun RatingsScreen(vm: PanelViewModel, onIssue: (String) -> Unit, onSettings: () -> Unit) {
-    val strings = LocalContext.current.resources
-    val all by vm.issues.collectAsStateWithLifecycle()
-    var showRated by remember { mutableStateOf(true) }
-    var sort by remember { mutableIntStateOf(0) }
-    val shown = if (showRated) all.filter { it.rating != null }.let { list ->
-        when (sort) { 0 -> list.sortedByDescending { it.rating }; 1 -> list.sortedBy { it.rating }; else -> list.sortedByDescending { it.ratingUpdatedAt } }
-    } else all.filter { it.status == ReadingStatus.COMPLETED && it.rating == null }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PanelHeader(strings.getString(R.string.ui_my_ratings), strings.getString(R.string.ui_your_stories_your_scores), onSettings)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(showRated, onClick = { showRated = true }, label = { Text(strings.getString(R.string.ui_rated)) }, shape = PanelShape.control)
-            FilterChip(!showRated, onClick = { showRated = false }, label = { Text(strings.getString(R.string.ui_not_rated)) }, shape = PanelShape.control)
-        }
-        if (showRated) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(strings.getString(R.string.ui_highest), strings.getString(R.string.ui_lowest), strings.getString(R.string.ui_recent)).forEachIndexed { index, label ->
-                FilterChip(sort == index, onClick = { sort = index }, label = { Text(label) }, shape = PanelShape.control)
-            }
-        }
-        if (shown.isEmpty()) Text(if (showRated) strings.getString(R.string.ui_no_rated_issues_yet) else strings.getString(R.string.ui_no_completed_issues_waiting_for_a_rating), color = PanelPalette.muted, modifier = Modifier.padding(top = 24.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
-            items(shown, key = { it.id }) { issue ->
-                Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
-                    Column(Modifier.padding(12.dp)) {
-                        IssueCard(issue.title, issue.series, issue.number, issue.image, issue.status.label()) { onIssue(issue.id) }
-                        RatingPicker(issue.rating) { vm.rate(issue, it) }
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable internal fun SagaPickerDialog(vm: PanelViewModel, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val strings = LocalContext.current.resources
     val sagas by vm.sagas.collectAsStateWithLifecycle()
@@ -541,9 +491,11 @@ import com.lucafilippi.panelpath.data.*
     if (readingEditor) ReadingEventEditor(vm, issues, readingEvents, fixedIssue = issue, onDismiss = { readingEditor = false })
     if (choosingSaga) SagaPickerDialog(vm, { vm.addIssueToSaga(it, issue); choosingSaga = false }, { choosingSaga = false })
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val cover = rememberIssueCover(issue.image)
         ComicHero(issue.title.displayIssueTitle(strings), issue.image, listOfNotNull(issue.series.takeIf { it.isNotBlank() },
-            issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.volume?.let { "Vol. $it" }, issue.year?.toString()).joinToString(" Â· "))
+            issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.volume?.let { "Vol. $it" }, issue.year?.toString()).joinToString(" · "), shared = cover)
         AnalyticsCard(strings.getString(R.string.ui_reading_status)) { StatusPicker(issue.status, showLabel = false) { vm.setStatus(issue, it) } }
+        DetailedRatingCard(issue, shared = cover) { category, value -> vm.rate(issue, category, value) }
         AnalyticsCard(strings.getString(R.string.ui_comic_details)) {
             issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it), color = PanelPalette.muted) }
             Text(strings.getString(R.string.ui_source, issue.source.displayName(strings)), color = PanelPalette.muted,
@@ -553,7 +505,6 @@ import com.lucafilippi.panelpath.data.*
         }
         OutlinedButton(onClick = { if (issue.queued) vm.unqueueIssue(issue) else vm.queueIssue(issue) }) { Text(if (issue.queued) strings.getString(R.string.ui_remove_from_reading_queue) else strings.getString(R.string.ui_add_to_reading_queue)) }
         OutlinedButton(onClick = { readingEditor = true }) { Text(strings.getString(R.string.ui_log_reading_or_rereading)) }
-        AnalyticsCard(strings.getString(R.string.ui_rating)) { RatingPicker(issue.rating) { vm.rate(issue, it) } }
         Button(onClick = { choosingSaga = true }) { Text(strings.getString(R.string.ui_add_to_saga_97602)) }
         if (issue.inLibrary) OutlinedButton(onClick = { vm.remove(issue, onDone) }) { Text(strings.getString(R.string.ui_remove_from_library_a3c22), color = MaterialTheme.colorScheme.error) }
         else OutlinedButton(onClick = { vm.saveLocalIssue(issue) }) { Text(strings.getString(R.string.ui_save_to_library_b944d)) }
@@ -577,14 +528,16 @@ import com.lucafilippi.panelpath.data.*
         else if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failure != null) PanelNotice(failure.orEmpty())
         data?.let { issue ->
-            ComicHero(issue.officialTitle().displayIssueTitle(strings), issue.image, listOfNotNull(issue.series?.name,
-                issue.number?.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" Â· "))
             val canonical = issues.find { it.metronId == issue.id } ?: issues.singleOrNull { it.matchesCatalogId(issue.id) }
+            val cover = rememberIssueCover(canonical.displayedCover(issue))
+            ComicHero(issue.officialTitle().displayIssueTitle(strings), canonical.displayedCover(issue), listOfNotNull(issue.series?.name,
+                issue.number?.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · "), shared = cover)
             if (canonical?.inLibrary != true) Button(onClick = { vm.saveCatalogIssue(issue, onDone) }, colors = panelActionColors()) { Text(strings.getString(R.string.ui_add_to_library_84540)) }
             else Text(strings.getString(R.string.ui_saved_in_library), color = PanelPalette.success)
             AnalyticsCard(strings.getString(R.string.ui_reading_status)) {
                 StatusPicker(canonical?.status ?: ReadingStatus.WANT_TO_READ, showLabel = false) { vm.setRemoteStatus(issue, it) }
             }
+            DetailedRatingCard(canonical, issue, cover) { category, value -> vm.rateRemote(issue, category, value) }
             AnalyticsCard(strings.getString(R.string.ui_comic_details)) {
                 issue.coverDate?.let { Text(strings.getString(R.string.ui_cover_date, it.displayDate(strings)), color = PanelPalette.muted) }
                 issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it.name), color = PanelPalette.muted) }
@@ -594,7 +547,6 @@ import com.lucafilippi.panelpath.data.*
             if (canonical == null) OutlinedButton(onClick = { vm.queueRemote(issue) }) { Text(strings.getString(R.string.ui_add_to_reading_queue)) }
             if (canonical != null) OutlinedButton(onClick = { if (canonical.queued) vm.unqueueIssue(canonical) else vm.queueIssue(canonical) }) { Text(if (canonical.queued) strings.getString(R.string.ui_remove_from_reading_queue) else strings.getString(R.string.ui_add_to_reading_queue)) }
             OutlinedButton(onClick = { vm.prepareReading(issue) { readingIssue = it } }) { Text(strings.getString(R.string.ui_log_reading_or_rereading)) }
-            AnalyticsCard(strings.getString(R.string.ui_rating)) { RatingPicker(canonical?.rating) { vm.rateRemote(issue, it) } }
             Button(onClick = { if (targetSaga.isBlank()) choosingSaga = true else vm.addRemoteIssueToSaga(targetSaga, issue) }) { Text(strings.getString(R.string.ui_add_to_saga_97602)) }
         }
     }
