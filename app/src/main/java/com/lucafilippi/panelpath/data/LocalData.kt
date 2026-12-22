@@ -99,9 +99,11 @@ class IssueConverters {
     @TypeConverter fun toStatus(value: String) = ReadingStatus.valueOf(value)
 }
 
-@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class, BackupPreferences::class, ReadingHabit::class], version = 8, exportSchema = true)
+@Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class, BackupPreferences::class, ReadingHabit::class,
+    LibraryFolder::class, FolderMember::class], version = 9, exportSchema = true)
 @TypeConverters(IssueConverters::class, SagaEntryConverters::class)
 abstract class PanelDatabase : RoomDatabase() {
+    abstract fun folders(): FolderDao
     abstract fun backup(): BackupDao
     abstract fun readings(): ReadingDao
     abstract fun issues(): IssueDao
@@ -145,7 +147,7 @@ abstract class PanelDatabase : RoomDatabase() {
         internal fun open(context: Context, name: String): PanelDatabase =
             Room.databaseBuilder(context.applicationContext, PanelDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4,
-                    BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8).build()
+                    BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9).build()
     }
 }
 

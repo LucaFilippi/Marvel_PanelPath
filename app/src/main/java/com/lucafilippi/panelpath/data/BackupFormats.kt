@@ -14,7 +14,8 @@ internal fun writeUniverseBackup(data: UniverseBackup, output: Writer) = backupJ
 
 internal fun readUniverseBackup(input: InputStream): UniverseBackup {
     val root = readBackupRoot(input)
-    if (root.get("schemaVersion")?.asString != "3") {
+    val version = root.get("schemaVersion")?.asString
+    if (version != "3" && version != "4") {
         val legacy = parseRows(root)
         return UniverseBackup(appVersion = legacy.appVersion, exportedAt = legacy.exportedAt,
             preferences = legacy.preferences, universes = legacy.partitionLegacy(includeEmptyDc = false))
@@ -22,6 +23,25 @@ internal fun readUniverseBackup(input: InputStream): UniverseBackup {
     val partitions = root.getAsJsonObject("universes")
     val shared = root.getAsJsonObject("preferences")
     val data = UniverseBackup(
+        schemaVersion = version.toInt(),
+        folders = if (version == "4") {
+            val block = root.getAsJsonObject("folders")
+            val folders = block.getAsJsonArray("folders").map { element ->
+                val row = element.asJsonObject
+                val name = requireNotNull(row.text("name")).trim()
+                LibraryFolder(id = requireNotNull(row.text("id")), name = name,
+                    createdAt = row.get("createdAt").asLong, updatedAt = row.get("updatedAt").asLong)
+            }
+            val members = block.getAsJsonArray("members").mapNotNull { element ->
+                val row = element.asJsonObject
+                val target = row.obj("target") ?: return@mapNotNull null
+                val home = Universe.entries.find { it.name == target.text("universe") } ?: return@mapNotNull null
+                val kind = FolderKind.entries.find { it.name == target.text("kind") } ?: return@mapNotNull null
+                FolderMember(row.text("folderId") ?: return@mapNotNull null,
+                    FolderTarget(home, kind, target.text("itemId") ?: return@mapNotNull null))
+            }
+            FolderBackup(folders, members.distinct())
+        } else null,
         globalGoals = root.get("globalGoals")?.asBoolean ?: false,
         format = root.get("format").asString,
         appVersion = root.get("appVersion").asString,

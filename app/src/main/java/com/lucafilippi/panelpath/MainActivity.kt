@@ -186,6 +186,20 @@ internal class PanelViewModel(
     private val preferences = AppPreferences(app, storage.database(Universe.MARVEL))
     val libraryPreferences = preferences.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BackupPreferences())
     val backupFiles = BackupFiles(app, storage, universe)
+    val folderStore = storage.folders
+    val folderIndex = folderStore.index.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val folderLibrary = folderStore.library.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun folderAction(success: Int, action: suspend () -> Unit) = viewModelScope.launch {
+        try {
+            action()
+            message.value = uiResources().getString(success)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            message.value = uiResources().getString(R.string.folder_error)
+        }
+    }
     fun updateLibraryPreferences(transform: (BackupPreferences) -> BackupPreferences) = viewModelScope.launch { preferences.update(transform) }
     suspend fun initializeBackupPreferences() = preferences.initialize()
     val metadataProgress = MutableStateFlow<MetadataProgress?>(null)
@@ -348,13 +362,19 @@ internal class PanelViewModel(
     fun setRemoteStatus(issue: CatalogIssue, status: ReadingStatus) = viewModelScope.launch {
         val canonical = library.ensureRemote(issue); library.setStatus(canonical, status); sagaRepo.recordIssueActivity(canonical.id)
     }
-    fun remove(issue: SavedIssue, onDone: () -> Unit) = viewModelScope.launch { library.remove(issue); onDone() }
+    fun remove(issue: SavedIssue, onDone: () -> Unit) = viewModelScope.launch {
+        folderStore.release(FolderTarget(universe, FolderKind.ISSUE, issue.id)) { library.remove(issue) }
+        onDone()
+    }
     fun saveLocalIssue(issue: SavedIssue) = viewModelScope.launch { library.save(issue) }
     fun prepareReading(issue: CatalogIssue, onReady: (SavedIssue) -> Unit) = viewModelScope.launch { onReady(library.ensureRemote(issue)) }
     fun queueRemote(issue: CatalogIssue) = viewModelScope.launch { library.queue(library.ensureRemote(issue)) }
     fun queueIssue(issue: SavedIssue) = viewModelScope.launch { library.queue(issue) }
     fun unqueueIssue(issue: SavedIssue) { bulkAction(listOf(issue), "Remove") }
     fun reorderQueue(issues: List<SavedIssue>) = viewModelScope.launch { library.reorderQueue(issues.map { it.id }) }
+    fun favoriteIn(home: Universe, series: SavedSeries) = viewModelScope.launch {
+        storage.database(home).sagas().setFavorite(series.metronId, !series.favorite)
+    }
     fun favoriteSeries(metronId: Int, favorite: Boolean) = viewModelScope.launch { appDb.sagas().setFavorite(metronId, favorite) }
     internal fun chooseSearchProvider(provider: ComicProvider?) {
         searchProvider.value = provider
@@ -527,7 +547,10 @@ internal class PanelViewModel(
         if (ComicProvider.fromKey(dto.id) == ComicProvider.METRON && (dto.series.validTitle() == null || dto.volume == null)) repairMetadata(false)
         message.value = uiResources().getString(R.string.ui_series_saved_to_your_library)
     }
-    fun removeSeries(series: SavedSeries, onDone: () -> Unit) = viewModelScope.launch { sagaRepo.removeSeries(series); onDone() }
+    fun removeSeries(series: SavedSeries, onDone: () -> Unit) = viewModelScope.launch {
+        folderStore.release(FolderTarget(universe, FolderKind.SERIES, series.id)) { sagaRepo.removeSeries(series) }
+        onDone()
+    }
     fun createSaga(name: String, description: String, onDone: (String) -> Unit) = viewModelScope.launch {
         if (name.isBlank()) { message.value = uiResources().getString(R.string.ui_saga_name_is_required); return@launch }
         onDone(sagaRepo.createSaga(name, description).id)
@@ -633,6 +656,28 @@ internal class PanelViewModel(
     }
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val owner = checkNotNull(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current)
+    fun openFolder(id: String?) { nav.navigate(if (id == null) "unorganized" else "folder/${Uri.encode(id)}") }
+    fun openMember(item: FolderItem) {
+        val home = item.target.universe.name
+        val series = item.series
+        if (series != null) nav.navigate("folder-series/$home/${series.metronId}")
+        else nav.navigate("folder-issue/$home/${Uri.encode(item.target.itemId)}")
+    }
+    // Resolve against the owning database without switching the user's active library.
+    @Composable fun MemberScreen(home: Universe, content: @Composable (PanelViewModel) -> Unit) {
+        val memberVm = if (home == vm.universe) vm else viewModel<PanelViewModel>(
+            viewModelStoreOwner = owner, key = home.name, factory = viewModelFactory {
+                initializer { PanelViewModel(vm.getApplication(), home, session.storage, session.catalog) }
+            })
+        if (memberVm !== vm) {
+            val notice by memberVm.message.collectAsStateWithLifecycle()
+            LaunchedEffect(notice) {
+                notice?.let { snackbar.showSnackbar(it); memberVm.clearMessage() }
+            }
+        }
+        PanelTheme(home) { content(memberVm) }
+    }
     LaunchedEffect(message) { message?.let { val undo = vm.undoAction; vm.undoAction = null; if (snackbar.showSnackbar(it, actionLabel = if (undo != null) strings.getString(R.string.ui_undo) else null) == SnackbarResult.ActionPerformed) undo?.invoke(); vm.clearMessage() } }
     Scaffold(containerColor = PanelPalette.background, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
         if ((profile != null || step != null) && (route == "home" || route == "library" || route == "queue" || route == "sagas" || route == "ratings" || route == "dashboard" || route.startsWith("search"))) {
@@ -701,8 +746,41 @@ internal class PanelViewModel(
                 ) {
                     composable("home") { if (profile == null) WelcomeScreen(vm, { nav.navigate("backup") }, { provider ->
                         nav.navigate("providers?edit=${provider.name}")
-                    }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
-                    composable("library") { LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
+                    }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }, ::openFolder) }
+                    composable("library") { LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }, ::openFolder) }
+                    composable("unorganized") {
+                        FolderContents(vm, null, false, { nav.popBackStack() }, {}, ::openMember)
+                    }
+                    composable("folder/{id}") { entry ->
+                        val id = requireNotNull(entry.arguments?.getString("id"))
+                        FolderContents(vm, id, false, { nav.popBackStack() },
+                            { nav.navigate("folder-add/${Uri.encode(id)}") }, ::openMember)
+                    }
+                    composable("folder-add/{id}") { entry ->
+                        FolderContents(vm, requireNotNull(entry.arguments?.getString("id")), true,
+                            { nav.popBackStack() }, {}, {})
+                    }
+                    composable("folder-issue/{home}/{id}") { entry ->
+                        val args = requireNotNull(entry.arguments)
+                        MemberScreen(Universe.valueOf(requireNotNull(args.getString("home")))) { local ->
+                            SavedDetailsV2Screen(local, requireNotNull(args.getString("id"))) { nav.popBackStack() }
+                        }
+                    }
+                    composable("folder-series/{home}/{id}") { entry ->
+                        val args = requireNotNull(entry.arguments)
+                        val home = requireNotNull(args.getString("home"))
+                        MemberScreen(Universe.valueOf(home)) { local ->
+                            SeriesV2Screen(local, requireNotNull(args.getString("id")).toInt(), "",
+                                { nav.navigate("folder-catalog/$home/$it") },
+                                { nav.navigate("folder-issue/$home/${Uri.encode(it)}") })
+                        }
+                    }
+                    composable("folder-catalog/{home}/{id}") { entry ->
+                        val args = requireNotNull(entry.arguments)
+                        MemberScreen(Universe.valueOf(requireNotNull(args.getString("home")))) { local ->
+                            RemoteIssueV2Screen(local, requireNotNull(args.getString("id")).toInt(), "") { nav.popBackStack() }
+                        }
+                    }
                     composable("queue") { ReadingQueueScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("history") { ReadingHistoryScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("manual") { ManualScreen(vm) { nav.popBackStack() } }

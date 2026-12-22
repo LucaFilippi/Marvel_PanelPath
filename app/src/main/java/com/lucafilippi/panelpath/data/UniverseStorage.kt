@@ -23,6 +23,7 @@ internal class UniverseStorage(
     fun database(universe: Universe) = databases(universe)
 
     val reading = GlobalReading(::database)
+    val folders by lazy { FolderRepository(::database, operations) }
 
     private fun repository(universe: Universe) = BackupRepository(database(universe), version)
 
@@ -38,6 +39,7 @@ internal class UniverseStorage(
                 applyImport(data, replace)
                 pending.delete()
             }
+            folders.prune()
             consolidateGoals()
         }
     }
@@ -91,7 +93,8 @@ internal class UniverseStorage(
         val shared = database(Universe.MARVEL).backup().preferences() ?: BackupPreferences()
         val canonical = database(Universe.DC).backup().goals().isEmpty()
         val goals = database(Universe.MARVEL).backup().goals()
-        return UniverseBackup(appVersion = version, preferences = shared, globalGoals = canonical,
+        return UniverseBackup(schemaVersion = 4, appVersion = version, preferences = shared, globalGoals = canonical,
+            folders = folders.snapshot(universes),
             universes = universes.associateWith {
                 val rows = repository(it).snapshot()
                 rows.copy(preferences = BackupPreferences(),
@@ -109,7 +112,7 @@ internal class UniverseStorage(
                 try {
                     applyImport(data, replace, beforeWrite = {
                         if (replace) safetyCopy(snapshot(data.universes.keys.toList()))
-                        if (data.universes.size > 1 || (data.globalGoals && Universe.DC in data.universes)) {
+                        if (Universe.DC in data.universes) {
                             pending.write { output ->
                                 output.write(if (replace) 1 else 0)
                                 val writer = output.bufferedWriter(Charsets.UTF_8)
@@ -157,6 +160,7 @@ internal class UniverseStorage(
                     marvel.backup().putGoals(rows.goals.filter { it.id !in existing })
                 }
             }
+            folders.restore(data, replace)
             val prefs = marvel.backup().preferences()
             if (replace || prefs?.profileId == null && data.preferences.profileId != null) {
                 marvel.backup().putPreferences(data.preferences)

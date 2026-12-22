@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.7.0-beta — Custom Library Folders
+
+- Organize Marvel and DC series and issues in multiple shared folders. The library remembers All or Folders and supports alphabetical browsing, cover previews, folder filters and bulk edits.
+- Unorganized updates automatically. Series and individual issues have separate memberships. Folder edits leave reading progress, next unread, sagas, ratings and statistics unchanged.
+- Room 8 → 9 adds folders, membership links and a view preference in place. JSON v4 preserves folder names, IDs, timestamps and memberships. Older backups remain supported.
+- Organize séries e edições da Marvel e da DC em várias pastas compartilhadas. A biblioteca lembra a escolha entre Todas e Pastas e oferece ordem alfabética, prévias de capas, filtros e edição em lote.
+- Sem pasta se atualiza automaticamente. Séries e edições avulsas têm vínculos independentes. As pastas preservam o progresso, a próxima edição não lida, as sagas, as notas e as estatísticas.
+- A migração do Room 8 para 9 adiciona pastas, vínculos e a preferência de visualização. O JSON v4 mantém nomes, identificadores, datas e vínculos das pastas, com suporte a backups antigos.
+
 ## 2.6.0-beta — Detailed Ratings
 
 - **Overall, Story, Interior Art and Cover Art** each have an optional 0–5 score. The issue thumbnail shows the cover being rated. Clear one score without changing the other three or your reading history.

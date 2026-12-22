@@ -16,7 +16,8 @@ data class BackupPreferences(
     val profileCreated: Long? = null,
     val libraryTab: Int = 0,
     val libraryFilter: String = LibraryFilter.ALL.name,
-    val librarySort: String = LibrarySort.TITLE_ASC.name
+    val librarySort: String = LibrarySort.TITLE_ASC.name,
+    @ColumnInfo(defaultValue = "0") val foldersView: Boolean = false
 )
 
 @Dao interface BackupDao {
