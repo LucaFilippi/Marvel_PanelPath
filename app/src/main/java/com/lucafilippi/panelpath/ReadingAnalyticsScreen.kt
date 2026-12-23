@@ -118,7 +118,8 @@ import java.time.temporal.ChronoUnit
                 label = { Text(strings.getString(R.string.ui_filters, ReadingRange.valueOf(range).displayName(strings))) },
                 leadingIcon = { Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
-            Button(onClick = { addReading = true }, colors = panelActionColors()) {
+            Button(onClick = { addReading = true }, shape = PanelShape.control, colors = panelActionColors(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(strings.getString(R.string.ui_log_reading))
@@ -209,9 +210,11 @@ import java.time.temporal.ChronoUnit
         listOf(strings.getString(R.string.ui_overview), strings.getString(R.string.ui_activity), strings.getString(R.string.ui_habits), strings.getString(R.string.ui_goals), strings.getString(R.string.ui_forecast)).forEachIndexed { index, name ->
             Tab(selected = selectedTab == index, onClick = { onSelect(index) },
                 modifier = Modifier.heightIn(min = 48.dp),
-                selectedContentColor = PanelPalette.ink, unselectedContentColor = PanelPalette.muted) {
+                selectedContentColor = PanelPalette.accent, unselectedContentColor = PanelPalette.muted) {
                 Text(name, Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-                    textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                    textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selectedTab == index) androidx.compose.ui.text.font.FontWeight.Bold
+                        else androidx.compose.ui.text.font.FontWeight.Medium)
             }
         }
     }

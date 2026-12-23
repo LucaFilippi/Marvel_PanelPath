@@ -158,7 +158,7 @@ import com.lucafilippi.panelpath.data.*
                         filterId = it?.id
                     }
                     if (tab == 0 || tab == 1) {
-                        OutlinedTextField(librarySearch, { librarySearch = it }, label = { Text(strings.getString(R.string.ui_search_saved_series)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(librarySearch, { librarySearch = it }, shape = PanelShape.control, colors = panelSearchColors(), label = { Text(strings.getString(R.string.ui_search_saved_series)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             LibraryFilter.values().forEach { option -> FilterChip(libraryFilter == option, onClick = { vm.updateLibraryPreferences { it.copy(libraryFilter = option.name) } }, label = { Text(option.displayName(strings)) }) }
                         }
@@ -215,7 +215,7 @@ import com.lucafilippi.panelpath.data.*
         Column(Modifier.combinedClickable(onClick = onClick, onLongClick = longPress,
             onLongClickLabel = longPress?.let { strings.getString(R.string.folder_add) })) {
             CoverArt(series.image, series.title, Modifier.fillMaxWidth().aspectRatio(.68f))
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(series.title.displaySeriesTitle(strings), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 listOfNotNull(series.year?.toString(), series.volume?.let { "Vol. $it" }).joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
                 if (!selecting) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -235,11 +235,11 @@ import com.lucafilippi.panelpath.data.*
         Column(Modifier.combinedClickable(onClick = onClick, onLongClick = longPress,
             onLongClickLabel = longPress?.let { strings.getString(R.string.folder_add) })) {
             CoverArt(issue.image, issue.title, Modifier.fillMaxWidth().aspectRatio(.68f))
-            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(issue.title.displayIssueTitle(strings), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val edition = listOfNotNull(issue.volume?.let { "Vol. $it" }, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
                 if (edition.isNotEmpty()) Text(edition, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-                Text(issue.status.label(), color = if (issue.status == ReadingStatus.COMPLETED) PanelPalette.success else PanelPalette.muted,
+                Text(issue.status.label(), color = if (issue.status == ReadingStatus.COMPLETED) PanelPalette.success else PanelPalette.ink,
                     style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -292,8 +292,7 @@ import com.lucafilippi.panelpath.data.*
         OutlinedTextField(query, vm::search, modifier = Modifier.fillMaxWidth(), singleLine = true,
             placeholder = { Text(strings.getString(R.string.ui_search_series_or_issues)) }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
             trailingIcon = { if (query.isNotBlank()) IconButton(onClick = { vm.search("") }) { Icon(Icons.Outlined.Close, strings.getString(R.string.ui_clear_search)) } },
-            shape = PanelShape.control, colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = PanelPalette.surface, unfocusedContainerColor = PanelPalette.surface))
+            shape = PanelShape.control, colors = panelSearchColors())
         FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(strings.getString(R.string.ui_all), strings.getString(R.string.ui_series), strings.getString(R.string.ui_issues_30ce4)).forEachIndexed { index, label ->
                 FilterChip(tab == index, onClick = { tab = index }, label = { Text(label) }, shape = PanelShape.control)
@@ -339,20 +338,22 @@ import com.lucafilippi.panelpath.data.*
 @Composable private fun SearchResultCard(isSeries: Boolean, title: String, year: String?, publisher: String?, cover: String?, key: Int, onOpen: () -> Unit, onSave: () -> Unit) {
     val strings = LocalContext.current.resources
     val type = if (isSeries) strings.getString(R.string.ui_series_74f19) else strings.getString(R.string.ui_issue)
-    Card(onClick = onOpen, shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoverArt(cover, title, Modifier.width(84.dp).height(110.dp))
+    Card(onClick = onOpen, shape = PanelShape.card, border = BorderStroke(1.dp, PanelPalette.border),
+        colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            CoverArt(cover, title, Modifier.size(76.dp, 110.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Surface(color = if (isSeries) PanelPalette.editorial else PanelPalette.track,
                     contentColor = if (isSeries) PanelPalette.accent else PanelPalette.ink, shape = PanelShape.control) {
                     Text(type, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
                 }
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                year?.let { Text("($it)", color = PanelPalette.muted) }
-                publisher?.let { Text(it, color = PanelPalette.muted, maxLines = 1) }
+                year?.let { Text("($it)", style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
+                publisher?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
                 ComicProvider.fromKey(key)?.let { Text(stringResource(R.string.provider_source, it.label), color = PanelPalette.muted, style = MaterialTheme.typography.labelSmall) }
             }
-            IconButton(onClick = onSave) { Icon(Icons.Outlined.BookmarkAdd, contentDescription = strings.getString(R.string.ui_save_f8fb4, type), tint = Color.White) }
+            IconButton(onClick = onSave) { Icon(Icons.Outlined.BookmarkAdd, contentDescription = strings.getString(R.string.ui_save_f8fb4, type), tint = PanelPalette.accent) }
         }
     }
 }
@@ -665,7 +666,7 @@ import com.lucafilippi.panelpath.data.*
                                     androidx.compose.ui.layout.ContentScale.Fit)
                                 Text(title, style = MaterialTheme.typography.headlineMedium)
                                 val metadata = listOfNotNull(dto?.publisher?.name, dto?.yearBegan?.let { strings.getString(R.string.ui_started, it) },
-                                    (dto?.volume ?: saved?.volume)?.let { "Vol. $it" }).joinToString(" Â· ")
+                                    (dto?.volume ?: saved?.volume)?.let { "Vol. $it" }).joinToString(" · ")
                                 if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.labelLarge, color = PanelPalette.muted)
                                 CatalogSourceLink(id, isSeries = true)
                                 dto?.desc?.let { Text(it, maxLines = 4, overflow = TextOverflow.Ellipsis) }
@@ -796,7 +797,7 @@ import com.lucafilippi.panelpath.data.*
                 val sagaEntries = entries.filter { it.sagaId == saga.id }
                 Card(onClick = { onSaga(saga.id) }, shape = PanelShape.feature, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
                     Box(Modifier.fillMaxWidth().heightIn(min = if (saga == sagas.firstOrNull()) 280.dp else 235.dp)) {
-                        CoverArt(saga.cover, saga.name, Modifier.matchParentSize())
+                        CoverArt(saga.cover, saga.name, Modifier.matchParentSize(), androidx.compose.ui.layout.ContentScale.Crop)
                         Box(Modifier.matchParentSize().background(Brush.verticalGradient(
                             0f to Color.Transparent, .30f to Color.Transparent, .47f to PanelPalette.scrim, 1f to PanelPalette.surface)))
                         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {

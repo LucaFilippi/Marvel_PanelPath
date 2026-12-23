@@ -80,7 +80,7 @@ import kotlinx.coroutines.withContext
         })
     sheet?.let { FolderSheet(vm, setOf(it), { sheet = null }) }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.ui_back)) }
             Text(if (adding) stringResource(R.string.folder_content) else name,
@@ -109,7 +109,8 @@ import kotlinx.coroutines.withContext
             Text(if (adding) name else folderCount(seriesCount, contents.size - seriesCount),
                 Modifier.weight(1f), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
             if (adding && folder != null) {
-                Button(enabled = selected.isNotEmpty() && !pending, onClick = {
+                Button(enabled = selected.isNotEmpty() && !pending, shape = PanelShape.control,
+                    colors = panelActionColors(), onClick = {
                     pending = true
                     val targets = selected
                     vm.folderAction(R.string.folder_updated) {
@@ -118,8 +119,9 @@ import kotlinx.coroutines.withContext
                     }
                 }) { Text(stringResource(R.string.ui_save)) }
             } else if (folder != null && !selecting) {
-                FilledTonalButton(onClick = add) {
+                FilledTonalButton(onClick = add, shape = PanelShape.control) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.folder_content))
                 }
             }
@@ -149,7 +151,8 @@ import kotlinx.coroutines.withContext
             id == null -> R.string.folder_caught_up
             else -> R.string.folder_empty
         }))
-        else LazyVerticalGrid(GridCells.Adaptive(146.dp), state = grid, contentPadding = PaddingValues(bottom = 24.dp),
+        else LazyVerticalGrid(GridCells.Adaptive(
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f) 220.dp else 144.dp), state = grid, contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(rows, key = { it.target.key }) { row ->
                 val target = row.target

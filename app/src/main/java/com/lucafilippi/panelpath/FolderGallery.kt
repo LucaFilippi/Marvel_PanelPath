@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.Brush
 ) {
     val preferences by vm.libraryPreferences.collectAsStateWithLifecycle()
     val folders = preferences.foldersView
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         PanelHeader(stringResource(R.string.app_name), "", onSettings)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
             listOf(R.string.folder_all, R.string.folder_tabs).forEachIndexed { i, label ->
@@ -44,7 +44,7 @@ import androidx.compose.ui.graphics.Brush
 }
 
 @Composable internal fun FolderSearch(value: String, label: Int, update: (String) -> Unit) {
-    OutlinedTextField(value, update, Modifier.fillMaxWidth(), shape = PanelShape.control,
+    OutlinedTextField(value, update, Modifier.fillMaxWidth(), shape = PanelShape.control, colors = panelSearchColors(),
         singleLine = true, placeholder = { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Outlined.Search, stringResource(R.string.ui_search)) },
         trailingIcon = {
@@ -76,7 +76,7 @@ import androidx.compose.ui.graphics.Brush
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(pluralStringResource(R.plurals.folder_count, folders.size, folders.size),
             Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        Button(onClick = { creating = true }, colors = panelActionColors()) { Text(stringResource(R.string.folder_new)) }
+        Button(onClick = { creating = true }, shape = PanelShape.control, colors = panelActionColors()) { Text(stringResource(R.string.folder_new)) }
     }
     Spacer(Modifier.height(8.dp))
     FolderSearch(query, R.string.folder_find) { query = it }
@@ -110,7 +110,7 @@ import androidx.compose.ui.graphics.Brush
         Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(accent.copy(alpha = .08f),
             PanelPalette.surface))).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.width(94.dp).height(126.dp).clip(PanelShape.control).background(PanelPalette.raised),
+            Box(Modifier.width(88.dp).height(126.dp).clip(PanelShape.control).background(PanelPalette.raised),
                 contentAlignment = Alignment.Center) {
                 if (preview.covers.isEmpty()) Icon(Icons.Outlined.FolderOpen, null, Modifier.size(46.dp), tint = accent)
                 else CoverCollage(preview.covers, name)
@@ -140,7 +140,8 @@ import androidx.compose.ui.graphics.Brush
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 column.forEach { url ->
                     val cell = Modifier.weight(1f).fillMaxWidth()
-                    if (url != null) CoverArt(url, title, cell)
+                    if (url != null) CoverArt(url, title, cell, if (column.size == 1 && columns.size == 2)
+                        androidx.compose.ui.layout.ContentScale.Crop else androidx.compose.ui.layout.ContentScale.Fit)
                     else Box(cell.background(PanelPalette.editorial), contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = PanelPalette.muted)
                     }

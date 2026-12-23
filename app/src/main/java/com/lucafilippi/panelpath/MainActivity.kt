@@ -43,7 +43,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -693,7 +696,15 @@ internal class PanelViewModel(
                 route.startsWith("search") -> "search"
                 else -> route
             }
-            val compactLabels = LocalDensity.current.fontScale >= 1.6f
+            val scale = LocalDensity.current.fontScale
+            val compactLabels = scale >= 1.6f
+            val labelStyle = MaterialTheme.typography.labelSmall
+            // Keep long labels together in the five equal tabs on small screens.
+            val tabWidth = LocalConfiguration.current.screenWidthDp / destinations.size
+            val labelWidth = ((tabWidth - 2) / (58f * scale)).coerceIn(.72f, 1f)
+            val tabStyle = if (labelWidth == 1f) labelStyle else labelStyle.copy(
+                textGeometricTransform = TextGeometricTransform(scaleX = labelWidth)
+            )
             Column(Modifier.background(PanelPalette.surface)) {
                 HorizontalDivider(color = PanelPalette.border)
                 if (compactLabels) {
@@ -712,20 +723,21 @@ internal class PanelViewModel(
                                 .selectable(selected = selected, enabled = step == null, role = Role.Tab) {
                                     nav.navigate(destination) { popUpTo("home"); launchSingleTop = true; restoreState = true }
                                 }.semantics { if (compactLabels) contentDescription = label }
-                                .padding(horizontal = 3.dp, vertical = 4.dp),
+                                .padding(horizontal = 1.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = if (compactLabels) Arrangement.Center else Arrangement.spacedBy(2.dp)
                         ) {
                             Box(
-                                Modifier.size(44.dp, 28.dp).clip(PanelShape.control)
+                                Modifier.size(48.dp, 28.dp).clip(PanelShape.control)
                                     .background(if (selected) PanelPalette.editorial else Color.Transparent),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(icon, contentDescription = null, tint = if (selected) PanelPalette.accent else PanelPalette.muted, modifier = Modifier.size(21.dp))
+                                Icon(icon, contentDescription = null, tint = if (selected) PanelPalette.accent else PanelPalette.muted, modifier = Modifier.size(22.dp))
                             }
                             if (!compactLabels) {
                                 Text(label, color = if (selected) PanelPalette.ink else PanelPalette.muted,
-                                    style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                    style = tabStyle, textAlign = TextAlign.Center,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
                     }
@@ -888,14 +900,14 @@ internal class PanelViewModel(
 
 @Composable internal fun IssueCard(title: String, series: String, number: String, image: String?, subtitle: String, onClick: () -> Unit) {
     val strings = LocalContext.current.resources
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, PanelPalette.border),
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = PanelShape.card, border = BorderStroke(1.dp, PanelPalette.border),
         colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CoverArt(image, title, Modifier.size(58.dp, 84.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title.displayIssueTitle(strings), style = MaterialTheme.typography.titleMedium)
-                val context = listOfNotNull(series.validTitle(), number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" Ã‚Â· ")
+                val context = listOfNotNull(series.validTitle(), number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
                 if (context.isNotEmpty()) Text(context, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                 Text(subtitle, color = if (subtitle == ReadingStatus.COMPLETED.label()) PanelPalette.success else PanelPalette.accent,
                     style = MaterialTheme.typography.labelMedium)
@@ -954,7 +966,7 @@ internal class PanelViewModel(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         issue.image?.let { AsyncImage(it, strings.getString(R.string.ui_cover), Modifier.height(240.dp).fillMaxWidth()) }
         Text(issue.title, style = MaterialTheme.typography.headlineMedium)
-        Text(listOf(issue.series, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.year?.toString()).filterNotNull().joinToString(" Ã‚Â· "))
+        Text(listOf(issue.series, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.year?.toString()).filterNotNull().joinToString(" · "))
         issue.description?.let { Text(it) }; issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it)) }
         Text(strings.getString(R.string.ui_source, issue.source.displayName(strings)))
         StatusPicker(issue.status) { vm.setStatus(issue, it) }

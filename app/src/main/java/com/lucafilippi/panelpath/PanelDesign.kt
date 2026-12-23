@@ -25,7 +25,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lucafilippi.panelpath.data.Universe
@@ -51,18 +52,18 @@ internal data class PanelColors(
 
 private val marvelColors = PanelColors(
     background = Color(0xFF0B0B0F),
-    surface = Color(0xFF141419),
-    raised = Color(0xFF1C1C23),
+    surface = Color(0xFF16161C),
+    raised = Color(0xFF202028),
     brand = Color(0xFFED1D24),
     action = Color(0xFFB8141A),
     accent = Color(0xFFFF7278),
     ink = Color(0xFFF5F5F7),
-    muted = Color(0xFFA1A1AA),
+    muted = Color(0xFFB3B3BF),
     track = Color(0xFF373741),
-    border = Color(0xFF2B2B35),
+    border = Color(0xFF32323D),
     success = Color(0xFF34D399),
     gold = Color(0xFFD4AF37),
-    editorial = Color(0xFF2D151C),
+    editorial = Color(0xFF3C1921),
     scrim = Color(0xE60B0B0F)
 )
 
@@ -72,14 +73,14 @@ private val dcColors = PanelColors(
     raised = Color(0xFF1C2A40),
     brand = Color(0xFF0065E0),
     action = Color(0xFF0065E0),
-    accent = Color(0xFF3693FF),
+    accent = Color(0xFF69ADFF),
     ink = Color(0xFFF1F5FC),
-    muted = Color(0xFFA8B8D0),
+    muted = Color(0xFFB6C5DC),
     track = Color(0xFF263750),
-    border = Color(0xFF263750),
+    border = Color(0xFF30425B),
     success = Color(0xFF34D399),
     gold = Color(0xFFA7CDFF),
-    editorial = Color(0xFF003B80),
+    editorial = Color(0xFF12345E),
     scrim = Color(0xE6090D16)
 )
 
@@ -110,6 +111,7 @@ private val dcLogo = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
 }
 
 internal object PanelShape {
+    val cover = RoundedCornerShape(6.dp)
     val control = RoundedCornerShape(12.dp)
     val card = RoundedCornerShape(16.dp)
     val feature = RoundedCornerShape(22.dp)
@@ -123,14 +125,33 @@ private fun editorialType(size: Int, line: Int) = TextStyle(
     lineHeight = line.sp
 )
 
-internal val metricType = editorialType(38, 42).copy(fontFeatureSettings = "tnum")
+internal val metricType = editorialType(34, 38).copy(fontFeatureSettings = "tnum")
+internal val compactMetricType = editorialType(26, 30).copy(fontFeatureSettings = "tnum")
+
+private fun panelText(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
+    fontFamily = FontFamily.SansSerif, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight
+)
 
 private val panelTypography = Typography(
-    displaySmall = editorialType(46, 49),
-    headlineLarge = editorialType(38, 42),
-    headlineMedium = editorialType(32, 37),
-    headlineSmall = editorialType(26, 31),
-    titleLarge = editorialType(22, 27)
+    displaySmall = editorialType(44, 48).copy(fontFeatureSettings = "tnum"),
+    headlineLarge = editorialType(34, 39),
+    headlineMedium = editorialType(30, 35),
+    headlineSmall = editorialType(24, 29),
+    titleLarge = editorialType(21, 26),
+    titleMedium = panelText(16, 21, FontWeight.SemiBold),
+    titleSmall = panelText(14, 19, FontWeight.SemiBold),
+    bodyMedium = panelText(14, 20),
+    bodySmall = panelText(13, 18),
+    labelLarge = panelText(14, 19, FontWeight.Medium),
+    labelMedium = panelText(13, 17, FontWeight.Medium),
+    labelSmall = panelText(11, 15, FontWeight.Medium)
+)
+
+@Composable internal fun panelSearchColors() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = PanelPalette.surface,
+    unfocusedContainerColor = PanelPalette.surface,
+    focusedLeadingIconColor = PanelPalette.accent,
+    unfocusedPlaceholderColor = PanelPalette.muted
 )
 
 @Composable internal fun panelActionColors() = ButtonDefaults.buttonColors(
@@ -168,7 +189,7 @@ private val panelTypography = Typography(
             surfaceContainer = PanelPalette.surface,
             surfaceContainerHigh = PanelPalette.raised,
             surfaceContainerHighest = PanelPalette.raised,
-            outline = PanelPalette.muted,
+            outline = androidx.compose.ui.graphics.lerp(PanelPalette.raised, PanelPalette.muted, .61f),
             outlineVariant = PanelPalette.border,
             surfaceTint = PanelPalette.accent
         ),
@@ -187,12 +208,13 @@ private val panelTypography = Typography(
 @Composable fun PanelHeader(title: String, subtitle: String, onSettings: () -> Unit) {
     val strings = LocalContext.current.resources
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
+        Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineLarge)
+            Text(title, style = if (LocalDensity.current.fontScale >= 1.3f)
+                MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge)
             if (subtitle.isNotBlank()) {
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = PanelPalette.muted)
             }
@@ -211,7 +233,7 @@ private val panelTypography = Typography(
     url: String?,
     title: String,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Crop,
+    contentScale: ContentScale = ContentScale.Fit,
     cacheOnly: Boolean = false,
     shared: coil.compose.AsyncImagePainter? = null
 ) {
@@ -223,15 +245,20 @@ private val panelTypography = Typography(
         }.build()
     }
     var loaded by remember(request) { mutableStateOf(false) }
+    val colors = PanelPalette
+    val hasArt = loaded || shared?.state is coil.compose.AsyncImagePainter.State.Success
     Box(
-        modifier.clip(PanelShape.control).background(
-            Brush.linearGradient(listOf(PanelPalette.editorial, PanelPalette.raised, PanelPalette.background))
+        modifier.clip(PanelShape.cover).then(
+            if (hasArt) Modifier.background(colors.background)
+            else Modifier.background(remember(colors) {
+                Brush.linearGradient(listOf(colors.editorial, colors.raised, colors.background))
+            })
         ),
         contentAlignment = Alignment.Center
     ) {
-        if (!loaded && shared?.state !is coil.compose.AsyncImagePainter.State.Success) {
-            Text(title.trim().take(1).uppercase(), style = MaterialTheme.typography.headlineLarge,
-                color = PanelPalette.accent)
+        if (!hasArt) {
+            Text(title.trim().take(1).uppercase(), style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1, color = colors.accent)
         }
         if (shared != null) {
             Image(shared, strings.getString(R.string.ui_cover_324e9, title), Modifier.matchParentSize(), contentScale = contentScale)
@@ -250,7 +277,7 @@ private val panelTypography = Typography(
 
 @Composable fun PanelProgress(value: Float, modifier: Modifier = Modifier, tint: Color = PanelPalette.brand) {
     val strings = LocalContext.current.resources
-    val progress by animateFloatAsState(value.coerceIn(0f, 1f), tween(360), label = strings.getString(R.string.ui_reading_progress))
+    val progress by animateFloatAsState(value.coerceIn(0f, 1f), tween(240), label = strings.getString(R.string.ui_reading_progress))
     LinearProgressIndicator(
         progress = { progress },
         modifier = modifier.height(6.dp),
@@ -262,15 +289,21 @@ private val panelTypography = Typography(
 }
 
 @Composable fun SectionHeading(title: String, detail: String? = null) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-        detail?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted,
-                modifier = Modifier.widthIn(max = 144.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val heading = MaterialTheme.typography.headlineSmall
+    if (detail == null) {
+        Text(title, Modifier.fillMaxWidth(), style = heading)
+    } else if (LocalDensity.current.fontScale >= 1.2f ||
+        androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = heading)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted)
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, Modifier.weight(1f), style = heading)
+            Text(detail, Modifier.widthIn(max = 144.dp), style = MaterialTheme.typography.bodySmall,
+                color = PanelPalette.muted, textAlign = TextAlign.End)
         }
     }
 }
@@ -307,7 +340,8 @@ private val panelTypography = Typography(
 }
 
 @Composable internal fun PanelNotice(message: String, modifier: Modifier = Modifier) {
-    Surface(modifier.fillMaxWidth(), shape = PanelShape.card, color = PanelPalette.surface) {
+    Surface(modifier.fillMaxWidth(), shape = PanelShape.card, color = PanelPalette.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, PanelPalette.border)) {
         Text(message, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = PanelPalette.muted)
     }
 }

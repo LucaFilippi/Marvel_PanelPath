@@ -39,6 +39,7 @@ import androidx.compose.foundation.selection.triStateToggleable
         title = { Text(strings.getString(if (current == null) R.string.folder_create else R.string.folder_rename)) },
         text = {
             OutlinedTextField(name, { name = it; failed = false }, singleLine = true, enabled = !saving,
+                modifier = Modifier.fillMaxWidth(), shape = PanelShape.control,
                 label = { Text(strings.getString(R.string.folder_name)) },
                 isError = error != null && name.isNotEmpty(), supportingText = {
                     if (error != null && name.isNotEmpty()) Text(strings.getString(error))
@@ -46,7 +47,7 @@ import androidx.compose.foundation.selection.triStateToggleable
                 })
         },
         confirmButton = {
-            Button(enabled = error == null && !saving, onClick = {
+            Button(enabled = error == null && !saving, colors = panelActionColors(), shape = PanelShape.control, onClick = {
                 saving = true
                 vm.folderAction(if (current == null) R.string.folder_created else R.string.folder_renamed) {
                     try {
@@ -110,7 +111,8 @@ import androidx.compose.foundation.selection.triStateToggleable
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(enabled = !saving, onClick = close) { Text(strings.getString(R.string.ui_cancel)) }
-                Button(enabled = !saving && index != null && targets.isNotEmpty(), onClick = {
+                Button(enabled = !saving && index != null && targets.isNotEmpty(),
+                    colors = panelActionColors(), shape = PanelShape.control, onClick = {
                     saving = true
                     val pending = changes.toMap()
                     vm.folderAction(R.string.folder_updated) {
@@ -128,7 +130,7 @@ import androidx.compose.foundation.selection.triStateToggleable
 
 @Composable internal fun AddToFoldersButton(vm: PanelViewModel, target: FolderTarget) {
     var show by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { show = true }) {
+    OutlinedButton(onClick = { show = true }, shape = PanelShape.control) {
         Icon(Icons.Outlined.CreateNewFolder, null, Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.folder_add))

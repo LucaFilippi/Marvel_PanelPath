@@ -22,7 +22,7 @@ import java.util.Locale
 
 internal enum class PanelLanguage(val tag: String, val label: String) {
     ENGLISH("en-US", "English (United States)"),
-    PORTUGUESE("pt-BR", "PortuguÃªs (Brasil)");
+    PORTUGUESE("pt-BR", "Português (Brasil)");
 
     val locale: Locale get() = Locale.forLanguageTag(tag)
 

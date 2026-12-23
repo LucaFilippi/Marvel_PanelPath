@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.1-beta — Visual Polish Update
+
+- Refined typography, contrast, spacing and cover framing in both themes. The dashboard aligns metric values, improves chart labels and adapts to larger text. Navigation, features and the database stay unchanged.
+- Ajustamos a tipografia, o contraste, os espaçamentos e o enquadramento das capas nos dois temas. O painel alinha os valores dos indicadores, facilita a leitura das legendas e se adapta a fontes maiores. A navegação, as funções e o banco de dados continuam iguais.
+
 ## 2.7.0-beta — Custom Library Folders
 
 - Organize Marvel and DC series and issues in multiple shared folders. The library remembers All or Folders and supports alphabetical browsing, cover previews, folder filters and bulk edits.

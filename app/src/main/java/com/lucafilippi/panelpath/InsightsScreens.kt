@@ -53,7 +53,7 @@ import com.lucafilippi.panelpath.data.*
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         PanelHeader(strings.getString(R.string.ui_my_ratings), strings.getString(R.string.ui_your_stories_your_scores), onSettings)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AnalyticsChoice(strings.getString(R.string.ui_rating), category, listOf(null) + RatingCategory.entries,
                 { it?.label(strings) ?: strings.getString(R.string.ratings_any) }) {
                 category = it
@@ -63,25 +63,26 @@ import com.lucafilippi.panelpath.data.*
                 FilterChip(filter == index, onClick = { filter = index }, label = { Text(option) })
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(strings.getString(R.string.ui_highest_rated), strings.getString(R.string.ui_lowest_rated), strings.getString(R.string.ui_most_recent), strings.getString(R.string.ui_alphabetical), strings.getString(R.string.ui_publication_year)).forEachIndexed { index, option ->
                 if (category != null || index >= 2) FilterChip(sort == index, onClick = { sort = index }, label = { Text(option) })
             }
         }
         if (shown.isEmpty()) Text(if (filter == 0) strings.getString(R.string.ui_rate_your_first_comic_to_build_your_collection) else strings.getString(R.string.ui_no_series_match_this_filter), color = PanelPalette.muted, modifier = Modifier.padding(top = 24.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
             shown.forEach { group ->
                 item(key = "series:${group.key}") {
-                    Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
+                    Card(shape = PanelShape.card, border = BorderStroke(1.dp, PanelPalette.border),
+                        colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
                         Column {
                             Row(Modifier.fillMaxWidth().clickable { expanded[group.key] = expanded[group.key] != true }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CoverArt(group.cover, group.title, Modifier.size(58.dp, 78.dp))
                                 Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(group.title + (group.year?.let { " ($it)" } ?: ""), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     val averages = (category?.let { listOf(it) } ?: RatingCategory.entries).mapNotNull { key ->
                                         val values = group.issues.mapNotNull { it.score(key) }
-                                        if (values.isEmpty()) null else "${key.label(strings)} ${values.average().display(strings)} ★"
+                                        if (values.isEmpty()) null else "${key.label(strings)} ${values.average().display(strings)}\u00A0★"
                                     }
                                     Text(averages.joinToString(" · ").ifEmpty { strings.getString(R.string.ui_not_rated) },
                                         style = MaterialTheme.typography.bodySmall, color = PanelPalette.gold)
@@ -95,7 +96,8 @@ import com.lucafilippi.panelpath.data.*
                 if (expanded[group.key] == true) {
                     val rows = if (filter == 1) group.issues.filter { !it.matchesRating() } else group.issues
                     items(rows, key = { "issue:${it.id}" }) { issue ->
-                        Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
+                        Card(shape = PanelShape.card, border = BorderStroke(1.dp, PanelPalette.border),
+                            colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
                             Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     CoverArt(issue.image, issue.title, Modifier.size(48.dp, 70.dp))
@@ -132,7 +134,7 @@ import com.lucafilippi.panelpath.data.*
     }
     var selectedYear by remember { mutableStateOf<Int?>(null) }
     var requireThree by rememberSaveable { mutableStateOf(false) }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { PanelHeader(strings.getString(R.string.ui_collection_insights), "", onSettings) }
         item { RatingsWrapped(issues, series, localEvents, onIssue, onSeries) }
         item {

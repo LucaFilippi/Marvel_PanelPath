@@ -40,7 +40,7 @@ internal fun RatingCategory.label(strings: Resources) = strings.getString(when (
     Card(shape = PanelShape.card, border = BorderStroke(1.dp, PanelPalette.border),
         colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
         Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(PanelPalette.editorial, PanelPalette.surface)))
-            .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!cover.isNullOrBlank()) CoverArt(cover, title, Modifier.size(50.dp, 74.dp), ContentScale.Fit, shared = shared)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -67,10 +67,10 @@ internal fun RatingCategory.label(strings: Resources) = strings.getString(when (
         if (category != RatingCategory.OVERALL) HorizontalDivider(color = PanelPalette.border)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.titleMedium)
             Text(names, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted)
-            Text(score?.let { "$it / 5" } ?: "—", style = MaterialTheme.typography.labelLarge,
+            Text(score?.let { "$it / 5" } ?: "—", style = MaterialTheme.typography.titleSmall,
                 color = if (score == null) PanelPalette.muted else PanelPalette.gold)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -90,7 +90,7 @@ internal fun RatingCategory.label(strings: Resources) = strings.getString(when (
                 Text("0", color = if (score == 0) PanelPalette.gold else PanelPalette.muted, fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = { onRate(category, null) }, enabled = score != null, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Outlined.Close, "$label · ${strings.getString(R.string.ui_clear_rating)}", Modifier.size(18.dp))
+                Icon(Icons.Outlined.Close, "$label · ${strings.getString(R.string.ui_clear_rating)}", Modifier.size(20.dp))
             }
         }
     }
