@@ -18,7 +18,6 @@
     <string name="ui_add_a_series_or_issue">Add a series or issue</string>
     <string name="ui_add_comic">Add comic</string>
     <string name="ui_add_comic_manually">Add comic manually</string>
-    <string name="ui_add_comic_manually_2e64d">+ Add comic manually</string>
     <string name="ui_add_content">Add Content</string>
     <string name="ui_add_date">Add date</string>
     <string name="ui_add_series_to_library">Add Series to Library</string>
@@ -90,12 +89,10 @@
     <string name="ui_connection_timed_out_try_again">Connection timed out. Try again.</string>
     <string name="ui_continue">Continue: %1$s</string>
     <string name="ui_continue_2e026">Continue</string>
-    <string name="ui_continue_ab346">Continue  ›</string>
     <string name="ui_continue_issue">Continue · Issue #%1$s</string>
     <string name="ui_continue_offline">Continue offline</string>
     <string name="ui_continue_reading">Continue Reading</string>
     <string name="ui_continue_reading_a6378">Continue Reading  ›</string>
-    <string name="ui_continue_your_journey">Continue your journey</string>
     <string name="ui_could_not_connect_to_metron_check_your_connection">Could not connect to Metron. Check your connection.</string>
     <string name="ui_could_not_open_the_safety_copy">Could not open the safety copy.</string>
     <string name="ui_could_not_read_a_compatible_panelpath_backup">Could not read a compatible PanelPath backup.</string>
@@ -168,8 +165,6 @@
     <string name="ui_export_reading_data_csv">Export Reading Data (CSV)</string>
     <string name="ui_export_reading_statistics_csv">Export Reading Statistics (CSV)</string>
     <string name="ui_export_saved">Export saved.</string>
-    <string name="ui_favorite">♥ Favorite</string>
-    <string name="ui_favorite_328d0">♡ Favorite</string>
     <string name="ui_favorite_publication_eras">Favorite publication eras</string>
     <string name="ui_filters">Filters · %1$s</string>
     <string name="ui_first_read">First read</string>
@@ -199,7 +194,6 @@
     <string name="ui_issues">%1$d issues</string>
     <string name="ui_issues_30ce4">Issues</string>
     <string name="ui_issues_completed">%1$d / %2$d issues completed · %3$d%%</string>
-    <string name="ui_issues_completed_91a45">%1$d issues  ·  %2$d completed</string>
     <string name="ui_issues_completed_total_unknown">%1$d issues completed · total unknown</string>
     <string name="ui_issues_read">Issues Read</string>
     <string name="ui_issues_read_baf59">%1$s · %2$d / %3$d issues read</string>
@@ -439,7 +433,6 @@
     <string name="ui_search_marvel_series">Search series</string>
     <string name="ui_search_metron">Search Metron</string>
     <string name="ui_search_results">Search Results</string>
-    <string name="ui_search_saved_series">Search saved series</string>
     <string name="ui_search_series_or_issues">Search series or issues</string>
     <string name="ui_searching">Searching…</string>
     <string name="ui_select">Select</string>
@@ -462,7 +455,6 @@
     <string name="ui_show">Show</string>
     <string name="ui_simulate_readings_per_day">Simulate readings per day</string>
     <string name="ui_some_older_records_are_not_identified_yet">" · some older records are not identified yet"</string>
-    <string name="ui_sort">Sort: %1$s</string>
     <string name="ui_source">Source: %1$s</string>
     <string name="ui_stars">%1$d stars</string>
     <string name="ui_start">Start</string>
@@ -539,5 +531,20 @@
     <plurals name="physical_count">
         <item quantity="one">%1$d physical issue</item>
         <item quantity="other">%1$d physical issues</item>
+    </plurals>
+    <string name="library_options">Library options</string>
+    <string name="library_filters">Filters and sorting</string>
+    <string name="library_show">Show</string>
+    <string name="library_series_status">Series status</string>
+    <string name="library_sort">Sort series</string>
+    <string name="library_search">Search library</string>
+    <string name="library_series_actions">Series actions</string>
+    <string name="library_apply">Apply</string>
+    <string name="library_remove">Remove %1$s</string>
+    <string name="library_favorite">Favorite</string>
+    <string name="library_unfavorite">Remove from favorites</string>
+    <plurals name="library_issues">
+        <item quantity="one">%1$d issue</item>
+        <item quantity="other">%1$d issues</item>
     </plurals>
 </resources>

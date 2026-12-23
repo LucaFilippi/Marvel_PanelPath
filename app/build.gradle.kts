@@ -14,8 +14,8 @@ android {
         applicationId = "com.lucafilippi.panelpath"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "2.8.0-beta"
+        versionCode = 22
+        versionName = "2.8.1-beta"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

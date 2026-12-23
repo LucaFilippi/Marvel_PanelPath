@@ -18,7 +18,6 @@
     <string name="ui_add_a_series_or_issue">Adicionar série ou edição</string>
     <string name="ui_add_comic">Adicionar quadrinho</string>
     <string name="ui_add_comic_manually">Adicionar quadrinho manualmente</string>
-    <string name="ui_add_comic_manually_2e64d">+ Adicionar quadrinho manualmente</string>
     <string name="ui_add_content">Adicionar conteúdo</string>
     <string name="ui_add_date">Completar data</string>
     <string name="ui_add_series_to_library">Adicionar série à biblioteca</string>
@@ -90,12 +89,10 @@
     <string name="ui_connection_timed_out_try_again">O tempo de conexão se esgotou. Tente novamente.</string>
     <string name="ui_continue">Continuar: %1$s</string>
     <string name="ui_continue_2e026">Continuar</string>
-    <string name="ui_continue_ab346">Continuar ›</string>
     <string name="ui_continue_issue">Continuar · Edição #%1$s</string>
     <string name="ui_continue_offline">Continuar off-line</string>
     <string name="ui_continue_reading">Continuar lendo</string>
     <string name="ui_continue_reading_a6378">Continuar lendo ›</string>
-    <string name="ui_continue_your_journey">Continue sua leitura</string>
     <string name="ui_could_not_connect_to_metron_check_your_connection">Não foi possível conectar ao Metron. Verifique a conexão.</string>
     <string name="ui_could_not_open_the_safety_copy">Não foi possível abrir a cópia de segurança.</string>
     <string name="ui_could_not_read_a_compatible_panelpath_backup">Não foi possível ler um backup compatível do PanelPath.</string>
@@ -168,8 +165,6 @@
     <string name="ui_export_reading_data_csv">Exportar dados de leitura (CSV)</string>
     <string name="ui_export_reading_statistics_csv">Exportar estatísticas de leitura (CSV)</string>
     <string name="ui_export_saved">Exportação salva.</string>
-    <string name="ui_favorite">♥ Favorito</string>
-    <string name="ui_favorite_328d0">♡ Favoritar</string>
     <string name="ui_favorite_publication_eras">Épocas de publicação favoritas</string>
     <string name="ui_filters">Filtros · %1$s</string>
     <string name="ui_first_read">Primeira leitura</string>
@@ -199,7 +194,6 @@
     <string name="ui_issues">%1$d edições</string>
     <string name="ui_issues_30ce4">Edições</string>
     <string name="ui_issues_completed">%1$d de %2$d edições concluídas · %3$d%%</string>
-    <string name="ui_issues_completed_91a45">%1$d edições · %2$d concluídas</string>
     <string name="ui_issues_completed_total_unknown">%1$d edições concluídas · total desconhecido</string>
     <string name="ui_issues_read">Edições lidas</string>
     <string name="ui_issues_read_baf59">%1$s · %2$d de %3$d edições lidas</string>
@@ -439,7 +433,6 @@
     <string name="ui_search_marvel_series">Buscar séries</string>
     <string name="ui_search_metron">Buscar no Metron</string>
     <string name="ui_search_results">Resultados da busca</string>
-    <string name="ui_search_saved_series">Buscar séries salvas</string>
     <string name="ui_search_series_or_issues">Buscar séries ou edições</string>
     <string name="ui_searching">Buscando…</string>
     <string name="ui_select">Selecionar</string>
@@ -462,7 +455,6 @@
     <string name="ui_show">Mostrar</string>
     <string name="ui_simulate_readings_per_day">Simular leituras por dia</string>
     <string name="ui_some_older_records_are_not_identified_yet">" · alguns registros antigos ainda não foram identificados"</string>
-    <string name="ui_sort">Ordenação: %1$s</string>
     <string name="ui_source">Fonte: %1$s</string>
     <string name="ui_stars">%1$d estrelas</string>
     <string name="ui_start">Início</string>
@@ -540,5 +532,21 @@
         <item quantity="one">%1$d edição física</item>
         <item quantity="many">%1$d edições físicas</item>
         <item quantity="other">%1$d edições físicas</item>
+    </plurals>
+    <string name="library_options">Opções da biblioteca</string>
+    <string name="library_filters">Filtros e ordenação</string>
+    <string name="library_show">Exibir</string>
+    <string name="library_series_status">Status da série</string>
+    <string name="library_sort">Ordenar séries</string>
+    <string name="library_search">Buscar na biblioteca</string>
+    <string name="library_series_actions">Ações da série</string>
+    <string name="library_apply">Aplicar</string>
+    <string name="library_remove">Remover %1$s</string>
+    <string name="library_favorite">Favoritar</string>
+    <string name="library_unfavorite">Remover dos favoritos</string>
+    <plurals name="library_issues">
+        <item quantity="one">%1$d edição</item>
+        <item quantity="many">%1$d edições</item>
+        <item quantity="other">%1$d edições</item>
     </plurals>
 </resources>

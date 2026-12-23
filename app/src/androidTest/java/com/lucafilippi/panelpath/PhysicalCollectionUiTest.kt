@@ -42,8 +42,11 @@ class PhysicalCollectionUiTest {
                 PanelTheme(Universe.MARVEL) { LibraryV2Screen(vm, {}, {}, {}, {}, {}, {}, {}, {}) }
             }
         }
+        waitFor("Minha biblioteca")
+        compose.onNodeWithContentDescription("Filtros e ordenação").performClick()
         waitFor("Coleção física")
         compose.onNodeWithText("Coleção física").performClick()
+        compose.onNodeWithText("Aplicar").performClick()
         waitFor("1 edição física")
         compose.onNodeWithText("Sol").assertDoesNotExist()
         val toggle = hasContentDescription("Coleção física · Lua")
