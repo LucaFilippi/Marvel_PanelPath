@@ -176,7 +176,15 @@ class BackupRepository(private val db: PanelDatabase, private val version: Strin
         }
         incoming.issues.forEach { row ->
             val current = issuesById[issueIds.getValue(row.id)] ?: return@forEach
-            db.issues().update(current.mergeRatings(row).copy(title = current.title.validTitle() ?: row.title.validTitle() ?: current.title,
+            // A merge is additive. An older backup cannot erase an existing physical copy.
+            if (row.collectionOnly) {
+                if (row.isInPhysicalCollection && !current.isInPhysicalCollection)
+                    db.issues().togglePhysicalCollection(current.id)
+                return@forEach
+            }
+            db.issues().update(current.mergeRatings(row).copy(
+                isInPhysicalCollection = current.isInPhysicalCollection || row.isInPhysicalCollection,
+                collectionOnly = false, title = current.title.validTitle() ?: row.title.validTitle() ?: current.title,
                 series = current.series.validTitle() ?: row.series.validTitle() ?: current.series,
                 inLibrary = current.inLibrary || row.inLibrary, queued = current.queued || (row.queued && current.status != ReadingStatus.COMPLETED),
                 queuePosition = if (current.queued) current.queuePosition else row.queuePosition,

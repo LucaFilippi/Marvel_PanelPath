@@ -49,7 +49,10 @@ data class SavedIssue(
     val storyRatingUpdatedAt: Long? = null,
     val artworkRatingUpdatedAt: Long? = null,
     val coverRatingUpdatedAt: Long? = null,
-    val credits: List<CreatorCredit>? = null
+    val credits: List<CreatorCredit>? = null,
+    @ColumnInfo(defaultValue = "0") val isInPhysicalCollection: Boolean = false,
+    // A catalog issue first stored solely to remember ownership must not become a reading candidate.
+    @ColumnInfo(defaultValue = "0") val collectionOnly: Boolean = false
 )
 
 @Dao interface IssueDao {
@@ -72,17 +75,22 @@ data class SavedIssue(
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(issue: SavedIssue): Long
     @Update suspend fun update(issue: SavedIssue)
     @Delete suspend fun delete(issue: SavedIssue)
-    @Query("UPDATE issues SET inLibrary = :saved, modifiedAt = :now WHERE id = :id") suspend fun setInLibrary(id: String, saved: Boolean, now: Long)
-    @Query("UPDATE issues SET queued = :queued, queuePosition = :position, modifiedAt = :now WHERE id = :id") suspend fun setQueued(id: String, queued: Boolean, position: Int, now: Long)
+    // Leave modifiedAt untouched. It also controls list order and reading undo.
+    @Query("UPDATE issues SET isInPhysicalCollection = NOT isInPhysicalCollection WHERE id = :id")
+    suspend fun togglePhysicalCollection(id: String)
+    @Query("UPDATE issues SET collectionOnly = 0 WHERE id = :id")
+    suspend fun includeInReadingCatalog(id: String)
+    @Query("UPDATE issues SET collectionOnly = 0, inLibrary = :saved, modifiedAt = :now WHERE id = :id") suspend fun setInLibrary(id: String, saved: Boolean, now: Long)
+    @Query("UPDATE issues SET collectionOnly = 0, queued = :queued, queuePosition = :position, modifiedAt = :now WHERE id = :id") suspend fun setQueued(id: String, queued: Boolean, position: Int, now: Long)
     @Query("UPDATE issues SET queuePosition = :position WHERE id = :id") suspend fun setQueuePosition(id: String, position: Int)
-    @Query("UPDATE issues SET status = 'COMPLETED', completedAt = COALESCE(completedAt, :now), modifiedAt = :now, queued = 0, queuePosition = -1 WHERE id = :id") suspend fun complete(id: String, now: Long)
-    @Query("UPDATE issues SET status = :status, completedAt = NULL, modifiedAt = :now WHERE id = :id") suspend fun setUncompleted(id: String, status: ReadingStatus, now: Long)
-    @Query("UPDATE issues SET rating = :rating, ratingUpdatedAt = :ratedAt, modifiedAt = :now WHERE id = :id") suspend fun setRating(id: String, rating: Int?, ratedAt: Long?, now: Long)
-    @Query("UPDATE issues SET storyRating = :score, storyRatingUpdatedAt = :now, modifiedAt = :now WHERE id = :id")
+    @Query("UPDATE issues SET collectionOnly = 0, status = 'COMPLETED', completedAt = COALESCE(completedAt, :now), modifiedAt = :now, queued = 0, queuePosition = -1 WHERE id = :id") suspend fun complete(id: String, now: Long)
+    @Query("UPDATE issues SET collectionOnly = 0, status = :status, completedAt = NULL, modifiedAt = :now WHERE id = :id") suspend fun setUncompleted(id: String, status: ReadingStatus, now: Long)
+    @Query("UPDATE issues SET collectionOnly = 0, rating = :rating, ratingUpdatedAt = :ratedAt, modifiedAt = :now WHERE id = :id") suspend fun setRating(id: String, rating: Int?, ratedAt: Long?, now: Long)
+    @Query("UPDATE issues SET collectionOnly = 0, storyRating = :score, storyRatingUpdatedAt = :now, modifiedAt = :now WHERE id = :id")
     suspend fun setStoryRating(id: String, score: Int?, now: Long)
-    @Query("UPDATE issues SET artworkRating = :score, artworkRatingUpdatedAt = :now, modifiedAt = :now WHERE id = :id")
+    @Query("UPDATE issues SET collectionOnly = 0, artworkRating = :score, artworkRatingUpdatedAt = :now, modifiedAt = :now WHERE id = :id")
     suspend fun setArtworkRating(id: String, score: Int?, now: Long)
-    @Query("UPDATE issues SET coverRating = :score, coverRatingUpdatedAt = :now, modifiedAt = :now WHERE id = :id")
+    @Query("UPDATE issues SET collectionOnly = 0, coverRating = :score, coverRatingUpdatedAt = :now, modifiedAt = :now WHERE id = :id")
     suspend fun setCoverRating(id: String, score: Int?, now: Long)
     @Query("UPDATE issues SET metronSeriesId = COALESCE(metronSeriesId, :seriesId), image = COALESCE(image, :image), description = COALESCE(description, :description) WHERE id = :id")
     suspend fun fillRemoteMetadata(id: String, seriesId: Int?, image: String?, description: String?)
@@ -100,7 +108,7 @@ class IssueConverters {
 }
 
 @Database(entities = [SavedIssue::class, SavedSeries::class, Saga::class, SagaEntry::class, SagaTrackedIssue::class, ReadingEvent::class, ReadingGoal::class, BackupPreferences::class, ReadingHabit::class,
-    LibraryFolder::class, FolderMember::class], version = 9, exportSchema = true)
+    LibraryFolder::class, FolderMember::class], version = 10, exportSchema = true)
 @TypeConverters(IssueConverters::class, SagaEntryConverters::class)
 abstract class PanelDatabase : RoomDatabase() {
     abstract fun folders(): FolderDao
@@ -135,6 +143,12 @@ abstract class PanelDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE saved_series ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
             }
         }
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE issues ADD COLUMN isInPhysicalCollection INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE issues ADD COLUMN collectionOnly INTEGER NOT NULL DEFAULT 0")
+            }
+        }
         internal const val LEGACY_NAME = "panelpath.db"
         private val instances = mutableMapOf<Universe, PanelDatabase>()
 
@@ -147,7 +161,7 @@ abstract class PanelDatabase : RoomDatabase() {
         internal fun open(context: Context, name: String): PanelDatabase =
             Room.databaseBuilder(context.applicationContext, PanelDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, READING_MIGRATION_3_4,
-                    BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9).build()
+                    BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9, MIGRATION_9_10).build()
     }
 }
 
@@ -200,11 +214,18 @@ class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase
             RatingCategory.COVER -> dao.setCoverRating(issue.id, rating, now)
         }
     }
+    suspend fun togglePhysicalCollection(id: String) = dao.togglePhysicalCollection(id)
+
+    suspend fun togglePhysicalCollection(dto: CatalogIssue) {
+        if (db == null) persistRemote(dto, false, togglePhysical = true)
+        else db.withTransaction { persistRemote(dto, false, togglePhysical = true) }
+    }
+
     suspend fun ensureRemote(dto: CatalogIssue, inLibrary: Boolean = false): SavedIssue {
         return if (db == null) persistRemote(dto, inLibrary) else db.withTransaction { persistRemote(dto, inLibrary) }
     }
 
-    private suspend fun persistRemote(dto: CatalogIssue, inLibrary: Boolean): SavedIssue {
+    private suspend fun persistRemote(dto: CatalogIssue, inLibrary: Boolean, togglePhysical: Boolean = false): SavedIssue {
         val provider = requireNotNull(ComicProvider.fromKey(dto.id))
         val links = dto.links.withKey(dto.id)
         val matches = dao.byCatalogLinks(links.keys(), links.metron, links.gcd, links.comicVine)
@@ -212,6 +233,10 @@ class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase
         val existing = matches.firstOrNull { it.metronId == dto.id }
             ?: matches.singleOrNull()?.takeIf { it.catalogLinks().compatible(links) }
         if (existing != null) {
+            if (togglePhysical) {
+                dao.togglePhysicalCollection(existing.id)
+                return existing.copy(isInPhysicalCollection = !existing.isInPhysicalCollection)
+            }
             val enriched = if (existing.metronId == dto.id) existing.withMetadata(dto) else existing.copy(
                 image = existing.displayedCover(dto), coverVariant = existing.coverVariant ?: dto.variant,
                 credits = existing.mergeCredits(dto.credits, dto.variant)
@@ -219,6 +244,7 @@ class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase
             val safeLinks = if (matches.size == 1 && existing.catalogLinks().compatible(links)) links else CatalogLinks()
             val updated = enriched.addCatalogLinks(safeLinks).copy(
                 inLibrary = existing.inLibrary || inLibrary,
+                collectionOnly = existing.collectionOnly && !inLibrary,
                 modifiedAt = if (inLibrary && !existing.inLibrary) System.currentTimeMillis() else existing.modifiedAt
             )
             dao.update(updated)
@@ -230,7 +256,8 @@ class LibraryRepository(private val dao: IssueDao, private val db: PanelDatabase
             publisher = dto.publisher?.name ?: dto.series?.publisher?.name, inLibrary = inLibrary,
             metronSeriesId = dto.series?.id?.takeIf { ComicProvider.fromKey(it) != null },
             volume = dto.series?.volume, publicationDate = dto.coverDate,
-            seriesStartYear = dto.series?.yearBegan, coverVariant = dto.variant, credits = dto.credits)
+            seriesStartYear = dto.series?.yearBegan, coverVariant = dto.variant, credits = dto.credits,
+            isInPhysicalCollection = togglePhysical, collectionOnly = togglePhysical)
             .addCatalogLinks(if (matches.isEmpty()) links else CatalogLinks().withKey(dto.id))
         val inserted = dao.insert(issue)
         return if (inserted == -1L) requireNotNull(dao.byMetronId(dto.id)) else issue

@@ -18,6 +18,54 @@ class PanelDatabaseTest {
     private var database: PanelDatabase? = null
     @After fun close() { database?.close() }
 
+    @Test fun upgradeFrom271DefaultsPhysicalOwnershipToFalseWithoutChangingUserData() = runBlocking {
+        val name = "physical-upgrade.db"
+        context.deleteDatabase(name)
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val schema = assets.open("com.lucafilippi.panelpath.data.PanelDatabase/9.json")
+            .bufferedReader().use { JsonParser.parseReader(it).asJsonObject.getAsJsonObject("database") }
+        context.openOrCreateDatabase(name, Context.MODE_PRIVATE, null).use { old ->
+            schema.getAsJsonArray("entities").forEach { value ->
+                val entity = value.asJsonObject
+                val table = entity.get("tableName").asString
+                old.execSQL(entity.get("createSql").asString.replace("\${TABLE_NAME}", table))
+                entity.getAsJsonArray("indices").forEach {
+                    old.execSQL(it.asJsonObject.get("createSql").asString.replace("\${TABLE_NAME}", table))
+                }
+            }
+            old.execSQL("INSERT INTO issues (id,source,title,series,number,status,addedAt,modifiedAt,rating,storyRating,artworkRating,coverRating,image) VALUES ('i','MANUAL','Book','Run','1','COMPLETED',1,2,4,3,2,5,'cover')")
+            old.execSQL("INSERT INTO saved_series (id,metronId,title,savedAt,favorite) VALUES ('s',22,'Run',1,1)")
+            old.execSQL("INSERT INTO reading_events (id,issueId,readDate,createdAt,reread,automatic,requestId) VALUES ('e','i','2025-01-02',3,0,0,'r')")
+            old.execSQL("INSERT INTO sagas VALUES ('g','Saga','Description','cover',1,2)")
+            old.execSQL("INSERT INTO saga_entries VALUES ('a','g','ISSUE',NULL,'i',0)")
+            old.execSQL("INSERT INTO backup_preferences (`key`, libraryTab,libraryFilter,librarySort) VALUES (0,2,'ALL','PROGRESS')")
+            old.execSQL("INSERT INTO reading_goals (id,name,period,target,enabled,createdDate) VALUES ('goal','Daily','DAILY',3,1,'2025-01-01')")
+            old.execSQL("INSERT INTO library_folders VALUES ('f','Home','home',1,2)")
+            old.execSQL("INSERT INTO folder_members VALUES ('f','MARVEL','ISSUE','i')")
+            old.version = 9
+        }
+        val db = PanelDatabase.open(context, name)
+        try {
+            val snapshot = BackupRepository(db, "test").snapshot()
+            assertEquals(listOf(4, 3, 2, 5), RatingCategory.entries.map(snapshot.issues.single()::score))
+            assertEquals("cover", snapshot.issues.single().image)
+            assertEquals("i", snapshot.entries.single().issueId)
+            assertEquals("i", snapshot.events.single().issueId)
+            assertEquals(3, snapshot.goals.single().target)
+            assertTrue(snapshot.series.single().favorite)
+            assertFalse(snapshot.preferences.foldersView)
+            assertEquals("PROGRESS", snapshot.preferences.librarySort)
+            assertFalse(snapshot.issues.single().isInPhysicalCollection)
+            assertFalse(snapshot.issues.single().collectionOnly)
+            assertEquals("Home", db.folders().folders().single().name)
+            assertEquals("i", db.folders().members().single().target.itemId)
+            db.issues().togglePhysicalCollection("i")
+            assertTrue(db.issues().byId("i")!!.isInPhysicalCollection)
+        } finally { db.close() }
+        context.deleteDatabase(name)
+        Unit
+    }
+
     @Test fun upgradeFrom260AddsFoldersAndPreservesExistingRecords() = runBlocking {
         val name = "folder-upgrade.db"
         context.deleteDatabase(name)
@@ -129,7 +177,7 @@ class PanelDatabaseTest {
             old.version = 5
         }
         val migrated = Room.databaseBuilder(context, PanelDatabase::class.java, name)
-            .addMigrations(CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9).build()
+            .addMigrations(CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9, PanelDatabase.MIGRATION_9_10).build()
         database = migrated
         val issue = requireNotNull(migrated.issues().byId("kept"))
         assertEquals(CatalogLinks(metron = 42), issue.catalogLinks())
@@ -166,7 +214,7 @@ class PanelDatabaseTest {
         old.execSQL("INSERT INTO issues VALUES ('kept','MANUAL',NULL,'Kept','','',NULL,NULL,NULL,NULL,'COMPLETED',1,2,3,1,4,4,NULL)")
         old.execSQL("INSERT INTO saved_series VALUES ('series',5,'Series',NULL,NULL,NULL,NULL,1,1,1)")
         old.version = 2; old.close()
-        database = Room.databaseBuilder(context, PanelDatabase::class.java, name).addMigrations(PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9).build()
+        database = Room.databaseBuilder(context, PanelDatabase::class.java, name).addMigrations(PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9, PanelDatabase.MIGRATION_9_10).build()
         val issue = runBlocking { database!!.issues().byId("kept")!! }
         assertTrue(issue.queued.not()); assertEquals(-1, issue.queuePosition)
         assertEquals(ReadingStatus.COMPLETED, issue.status); assertEquals(4, issue.rating)
@@ -184,7 +232,7 @@ class PanelDatabaseTest {
         old.version = 1
         old.close()
         database = Room.databaseBuilder(context, PanelDatabase::class.java, name)
-            .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9).build()
+            .addMigrations(PanelDatabase.MIGRATION_1_2, PanelDatabase.MIGRATION_2_3, READING_MIGRATION_3_4, BACKUP_MIGRATION_4_5, CATALOG_MIGRATION_5_6, HABIT_MIGRATION_6_7, RATINGS_MIGRATION_7_8, FOLDER_MIGRATION_8_9, PanelDatabase.MIGRATION_9_10).build()
         val issue = database!!.issues().byId("old")
         assertNotNull(issue)
         assertEquals(ReadingStatus.COMPLETED, issue!!.status)

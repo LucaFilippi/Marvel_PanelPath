@@ -249,7 +249,13 @@ internal class PanelViewModel(
     val profile = preferences.values.map { value ->
         value.profileId?.let { LocalProfile(it, value.profileName.orEmpty(), value.profileCreated ?: 0) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-    val issues = library.issues.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val allIssues = library.issues.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val issues = allIssues.map { rows ->
+        if (rows.none { it.collectionOnly }) rows else rows.filterNot { it.collectionOnly }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun togglePhysical(issue: SavedIssue) = viewModelScope.launch { library.togglePhysicalCollection(issue.id) }
+    fun togglePhysical(issue: CatalogIssue) = viewModelScope.launch { library.togglePhysicalCollection(issue) }
     val savedSeries = sagaRepo.series.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val sagas = sagaRepo.sagas.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val sagaEntries = sagaRepo.entries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -898,7 +904,8 @@ internal class PanelViewModel(
 
 
 
-@Composable internal fun IssueCard(title: String, series: String, number: String, image: String?, subtitle: String, onClick: () -> Unit) {
+@Composable internal fun IssueCard(title: String, series: String, number: String, image: String?, subtitle: String,
+    physical: Boolean = false, togglePhysical: (() -> Unit)? = null, onClick: () -> Unit) {
     val strings = LocalContext.current.resources
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = PanelShape.card, border = BorderStroke(1.dp, PanelPalette.border),
         colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
@@ -912,6 +919,8 @@ internal class PanelViewModel(
                 Text(subtitle, color = if (subtitle == ReadingStatus.COMPLETED.label()) PanelPalette.success else PanelPalette.accent,
                     style = MaterialTheme.typography.labelMedium)
             }
+            if (togglePhysical != null) CollectionToggle(physical, title, togglePhysical)
+            else if (physical) CollectionIcon(true, strings.getString(R.string.in_collection))
         }
     }
 }

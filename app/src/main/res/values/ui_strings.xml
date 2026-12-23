@@ -532,4 +532,12 @@
     <string name="series_last_read">Last read</string>
     <string name="series_next_unread">Next unread</string>
     <string name="series_completed">Series completed!</string>
+    <string name="in_collection">In collection</string>
+    <string name="physical_collection">Physical collection</string>
+    <string name="physical_issue">Physical collection · %1$s</string>
+    <string name="physical_empty">No physical issues here yet. Use “In collection” on an issue to mark your copy.</string>
+    <plurals name="physical_count">
+        <item quantity="one">%1$d physical issue</item>
+        <item quantity="other">%1$d physical issues</item>
+    </plurals>
 </resources>

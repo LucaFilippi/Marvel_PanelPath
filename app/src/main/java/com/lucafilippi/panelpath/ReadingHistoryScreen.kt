@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lucafilippi.panelpath.data.*
@@ -27,6 +29,13 @@ import java.time.format.DateTimeFormatter
     Box {
         TextButton(onClick = { menu = true }) { Text(strings.getString(R.string.ui_issue_actions)) }
         DropdownMenu(menu, { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(strings.getString(R.string.in_collection),
+                    color = if (issue.isInPhysicalCollection) PanelPalette.accent else PanelPalette.ink) },
+                leadingIcon = { CollectionIcon(issue.isInPhysicalCollection) },
+                modifier = Modifier.semantics { selected = issue.isInPhysicalCollection },
+                onClick = { menu = false; vm.togglePhysical(issue) }
+            )
             if (issue.inLibrary) DropdownMenuItem(text = { Text(strings.getString(R.string.folder_add)) },
                 onClick = { menu = false; folders = true })
             DropdownMenuItem(text = { Text(if (issue.status == ReadingStatus.COMPLETED) strings.getString(R.string.ui_mark_unread) else strings.getString(R.string.ui_mark_read)) }, onClick = { menu = false; vm.setStatus(issue, if (issue.status == ReadingStatus.COMPLETED) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED) })

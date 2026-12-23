@@ -24,7 +24,7 @@ import com.lucafilippi.panelpath.data.*
             items(queue, key = { it.id }) { issue ->
                 Card(colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
                     Column(Modifier.padding(10.dp)) {
-                        IssueCard(issue.title, issue.series, issue.number, issue.image, issue.status.label()) { onIssue(issue.id) }
+                        IssueCard(issue.title, issue.series, issue.number, issue.image, issue.status.label(), issue.isInPhysicalCollection) { onIssue(issue.id) }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                             TextButton(onClick = { if (queue.indexOf(issue) > 0) vm.reorderQueue(queue.toMutableList().apply { val i = indexOf(issue); val item = removeAt(i); add(i - 1, item) }) }) { Text("↑") }
                             TextButton(onClick = { if (queue.indexOf(issue) < queue.lastIndex) vm.reorderQueue(queue.toMutableList().apply { val i = indexOf(issue); val item = removeAt(i); add(i + 1, item) }) }) { Text("↓") }

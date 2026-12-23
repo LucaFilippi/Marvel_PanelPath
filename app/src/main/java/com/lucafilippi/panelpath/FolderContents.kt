@@ -163,6 +163,8 @@ import kotlinx.coroutines.withContext
                         val type = stringResource(if (row.issue != null) R.string.folder_issue else R.string.folder_series)
                         Text("$type · ${target.universe.label}", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
                             color = if (checked) PanelPalette.gold else PanelPalette.muted, fontWeight = FontWeight.Bold)
+                        if (row.issue?.isInPhysicalCollection == true)
+                            CollectionIcon(true, stringResource(R.string.in_collection))
                         if (selecting) {
                             val select = stringResource(R.string.folder_select, row.title)
                             Checkbox(checked, { toggle(target) }, Modifier.semantics { contentDescription = select })

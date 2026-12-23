@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.0-beta — Physical Collection
+
+- Mark individual issues as **In collection**. A book icon identifies physical copies, and the **Physical collection** filter shows the total for the current universe. Ownership leaves reading history, next unread, ratings, folders, sagas and statistics unchanged.
+- Room 9 → 10 adds ownership in place. Existing issues start unchecked. JSON backups preserve physical copies, and merging older backups keeps local marks.
+- Marque edições com **Na coleção**. Um ícone de livros identifica os exemplares físicos e o filtro **Coleção física** mostra o total do universo atual. A marcação preserva o histórico, a próxima leitura, as notas, as pastas, as sagas e as estatísticas.
+- A migração do Room 9 → 10 mantém os dados e inicia todas as edições sem marcação. O backup JSON preserva os exemplares e a mesclagem com backups antigos mantém as marcas locais.
+
 ## 2.7.1-beta — Visual Polish Update
 
 - Refined typography, contrast, spacing and cover framing in both themes. The dashboard aligns metric values, improves chart labels and adapts to larger text. Navigation, features and the database stay unchanged.

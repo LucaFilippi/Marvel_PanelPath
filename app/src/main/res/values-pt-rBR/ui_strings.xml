@@ -532,4 +532,13 @@
     <string name="series_last_read">Última edição lida</string>
     <string name="series_next_unread">Próxima edição não lida</string>
     <string name="series_completed">Série concluída!</string>
+    <string name="in_collection">Na coleção</string>
+    <string name="physical_collection">Coleção física</string>
+    <string name="physical_issue">Coleção física · %1$s</string>
+    <string name="physical_empty">Nenhuma edição física aqui. Use “Na coleção” em uma edição para marcar seu exemplar.</string>
+    <plurals name="physical_count">
+        <item quantity="one">%1$d edição física</item>
+        <item quantity="many">%1$d edições físicas</item>
+        <item quantity="other">%1$d edições físicas</item>
+    </plurals>
 </resources>

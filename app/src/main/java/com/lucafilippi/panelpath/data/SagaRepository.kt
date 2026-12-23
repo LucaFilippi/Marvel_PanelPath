@@ -77,6 +77,7 @@ class SagaRepository(private val db: PanelDatabase) {
             else dao.trackedFor(entry.id).map { it.issueId }
         }
         if (issue.id in existingIds) return@withTransaction false
+        if (issue.collectionOnly) db.issues().includeInReadingCatalog(issue.id)
         dao.insertEntry(SagaEntry(sagaId = sagaId, type = SagaEntryType.ISSUE,
             issueId = issue.id, position = entries.size))
         touch(sagaId, issue.image)
@@ -96,6 +97,7 @@ class SagaRepository(private val db: PanelDatabase) {
         dao.clearTracked(entry.id)
         selectedIssues.distinctBy { it.id }.forEachIndexed { index, remote ->
             val canonical = library.ensureRemote(remote)
+            if (canonical.collectionOnly) db.issues().includeInReadingCatalog(canonical.id)
             dao.insertTracked(SagaTrackedIssue(entryId = entry.id, issueId = canonical.id, position = index))
         }
         touch(sagaId, selectedIssues.firstOrNull()?.image)
@@ -107,6 +109,7 @@ class SagaRepository(private val db: PanelDatabase) {
         dao.clearTracked(entry.id)
         selectedIssues.distinctBy { it.id }.forEachIndexed { index, remote ->
             val canonical = library.ensureRemote(remote)
+            if (canonical.collectionOnly) db.issues().includeInReadingCatalog(canonical.id)
             dao.insertTracked(SagaTrackedIssue(entryId = entry.id, issueId = canonical.id, position = index))
         }
         touch(entry.sagaId, selectedIssues.firstOrNull()?.image)
