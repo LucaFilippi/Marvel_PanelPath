@@ -12,6 +12,7 @@ class LibraryRepositoryTest {
         override suspend fun queuedIssues() = state.value.filter { it.queued }.sortedBy { it.queuePosition }
         override fun observeAll(): Flow<List<SavedIssue>> = state
         override suspend fun byId(id: String) = state.value.find { it.id == id }
+        override suspend fun savedCatalogIssues(ids: List<Int>) = state.value.filter { it.metronId in ids }
         override suspend fun byMetronId(id: Int) = state.value.find { it.metronId == id }
         override suspend fun byCatalogLinks(keys: List<Int>, metron: Int?, gcd: Int?, comicVine: Int?) =
             state.value.filter { row -> row.catalogLinks().keys().any(keys::contains) }
@@ -28,6 +29,15 @@ class LibraryRepositoryTest {
         override suspend fun complete(id: String, now: Long) { state.value = state.value.map { if (it.id == id) it.withStatus(ReadingStatus.COMPLETED, now) else it } }
         override suspend fun setUncompleted(id: String, status: ReadingStatus, now: Long) { state.value = state.value.map { if (it.id == id) it.withStatus(status, now) else it } }
         override suspend fun setRating(id: String, rating: Int?, ratedAt: Long?, now: Long) { state.value = state.value.map { if (it.id == id) it.copy(rating = rating, ratingUpdatedAt = ratedAt, modifiedAt = now) else it } }
+        override suspend fun setStoryRating(id: String, score: Int?, now: Long) {
+            update(requireNotNull(byId(id)).copy(storyRating = score, storyRatingUpdatedAt = now, modifiedAt = now))
+        }
+        override suspend fun setArtworkRating(id: String, score: Int?, now: Long) {
+            update(requireNotNull(byId(id)).copy(artworkRating = score, artworkRatingUpdatedAt = now, modifiedAt = now))
+        }
+        override suspend fun setCoverRating(id: String, score: Int?, now: Long) {
+            update(requireNotNull(byId(id)).copy(coverRating = score, coverRatingUpdatedAt = now, modifiedAt = now))
+        }
         override suspend fun fillRemoteMetadata(id: String, seriesId: Int?, image: String?, description: String?) { state.value = state.value.map { if (it.id == id) it.copy(metronSeriesId = it.metronSeriesId ?: seriesId, image = it.image ?: image, description = it.description ?: description) else it } }
     }
 

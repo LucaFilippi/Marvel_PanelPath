@@ -125,7 +125,9 @@ import java.io.File
     }
     pending?.let { data ->
         val summary = data.universes.keys.joinToString { it.label } + "\n" +
-            data.summaryRows().displaySummary(strings)
+            data.summaryRows().displaySummary(strings) + data.folders?.let {
+                "\n" + strings.getQuantityString(R.plurals.folder_count, it.folders.size, it.folders.size)
+            }.orEmpty()
         if (confirmRestore) AlertDialog(onDismissRequest = { if (!busy) confirmRestore = false }, title = { Text(strings.getString(R.string.ui_replace_local_data)) },
             text = { Text(strings.getString(R.string.ui_panelpath_will_save_a_local_safety_copy_before_replacing_the, summary)) },
             confirmButton = { TextButton(enabled = !busy, onClick = { import(data, true) }) { Text(strings.getString(R.string.ui_restore_backup), color = MaterialTheme.colorScheme.error) } },

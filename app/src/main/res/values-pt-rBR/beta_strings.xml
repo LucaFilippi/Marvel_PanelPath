@@ -23,7 +23,7 @@
     <string name="tutorial_sagas">Monte uma ordem de leitura</string>
     <string name="tutorial_sagas_detail">Crie uma saga para um evento ou arco, adicione edições e séries na ordem que preferir e abra a saga para ver qual é a próxima leitura.</string>
     <string name="tutorial_dashboard">Acompanhe suas leituras</string>
-    <string name="tutorial_dashboard_detail">Cada universo tem painel, estatísticas e metas de leitura diárias, semanais ou mensais.</string>
+    <string name="tutorial_dashboard_detail">Marvel e DC compartilham histórico, atividade e metas de leitura. Os rankings de séries continuam separados.</string>
     <string name="tutorial_backup">Guarde uma cópia dos seus dados</string>
     <string name="tutorial_backup_detail">Faça backup de todo o aplicativo ou de um universo. Configure o acesso compartilhado às APIs em Provedores de dados, nas Configurações.</string>
     <string name="tutorial_complete">Tudo pronto para ler</string>
@@ -66,5 +66,5 @@
     <string name="universe_retry">Tentar novamente</string>
     <string name="export_universe_backup">Exportar backup de %1$s (JSON)</string>
     <string name="tutorial_universes">Marvel e DC</string>
-    <string name="tutorial_universes_detail">Escolha um universo ao abrir o PanelPath. Use as Configurações para trocar de universo e acessar sua biblioteca, suas sagas e seu histórico de leitura.</string>
+    <string name="tutorial_universes_detail">Escolha um universo ao abrir o PanelPath. Use as Configurações para trocar de universo e acessar sua biblioteca, suas sagas e seus favoritos.</string>
 </resources>

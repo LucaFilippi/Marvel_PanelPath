@@ -1,0 +1,27 @@
+<resources>
+    <string name="ratings_your">YOUR RATING</string>
+    <string name="ratings_overall">Overall</string>
+    <string name="ratings_story">Story</string>
+    <string name="ratings_interior">Interior Art</string>
+    <string name="ratings_cover">Cover Art</string>
+    <string name="ratings_any">Any rating</string>
+    <string name="ratings_all_time">All time</string>
+    <string name="ratings_year">Year read</string>
+    <string name="ratings_count">Rated covers</string>
+    <string name="ratings_perfect">Five-star covers</string>
+    <string name="ratings_top">Top covers</string>
+    <string name="ratings_series">Top series by cover</string>
+    <string name="ratings_publishers">Cover average by publisher</string>
+    <plurals name="ratings_gap">
+        <item quantity="one">Cover − interior · %1$d paired issue</item>
+        <item quantity="other">Cover − interior · %1$d paired issues</item>
+    </plurals>
+    <string name="ratings_cover_wins">Five-star cover, lower interior</string>
+    <string name="ratings_art_wins">Five-star interior, lower cover</string>
+    <string name="ratings_no_cover">Rate a cover to see your favorites here.</string>
+    <string name="ratings_scope">Current scores for issues read that year. Rereads count once.</string>
+    <string name="ratings_empty">Choose any category</string>
+    <string name="ratings_progress">%1$d of 4 rated</string>
+    <string name="ratings_wrapped">PanelPath Wrapped</string>
+    <string name="ratings_pair">Cover %1$d · Interior %2$d</string>
+</resources>

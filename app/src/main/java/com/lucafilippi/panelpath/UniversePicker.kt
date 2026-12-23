@@ -60,8 +60,7 @@ internal class UniverseSession(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             selection.collectLatest { universe ->
                 if (universe != null) {
-                    val dao = storage.database(universe).readings()
-                    combine(dao.observeEvents(), dao.observeGoals()) { _, _ -> Unit }.collect {
+                    combine(storage.reading.events, storage.reading.goals) { _, _ -> Unit }.collect {
                         refreshReminders()
                     }
                 }

@@ -30,6 +30,7 @@ internal data class ReminderPreferences(val enabled: Boolean, val smart: Boolean
 
 internal class ReadingReminders(context: Context, private val clock: () -> ZonedDateTime = { ZonedDateTime.now() }) {
     private val app = context.applicationContext
+    private val reading = GlobalReading { PanelDatabase.get(app, it) }
     private val store = app.getSharedPreferences("reading_reminders", Context.MODE_PRIVATE)
     private val notifications = app.getSystemService(NotificationManager::class.java)
     private val alarms = app.getSystemService(AlarmManager::class.java)
@@ -65,19 +66,17 @@ internal class ReadingReminders(context: Context, private val clock: () -> Zoned
             cancelAll()
             return
         }
-        val database = PanelDatabase.get(app, selected)
         val day = now.toLocalDate()
-        val dao = database.readings()
-        val goals = dao.dailyGoals(day.toString())
+        val goals = reading.dailyGoals(day.toString())
         if (goals.isEmpty()) {
             cancelAll()
             return
         }
         schedule(ROLLOVER, day.plusDays(1).atStartOfDay(now.zone))
-        val unmet = ReminderPolicy.hasUnmetGoal(goals, dao.countOn(day.toString()))
+        val unmet = ReminderPolicy.hasUnmetGoal(goals, reading.countOn(day.toString()))
         for (kind in ReminderKind.entries) {
             val candidate = if (unmet && prefs.allows(kind) && !sent(kind, day))
-                plannedTime(kind, dao, now) else null
+                plannedTime(kind, now) else null
             val last = lastSent()
             val time = candidate?.takeIf { last == null || Duration.between(last, it.toInstant()) >= ReminderPolicy.spacing }
             when {
@@ -88,12 +87,12 @@ internal class ReadingReminders(context: Context, private val clock: () -> Zoned
         }
     }
 
-    private suspend fun plannedTime(kind: ReminderKind, dao: ReadingDao, now: ZonedDateTime): ZonedDateTime? {
+    private suspend fun plannedTime(kind: ReminderKind, now: ZonedDateTime): ZonedDateTime? {
         val day = now.toLocalDate()
         val time = when (kind) {
             ReminderKind.SMART -> {
                 val since = day.minusDays(29).atStartOfDay(now.zone).toInstant().toEpochMilli()
-                ReminderPolicy.habitualTime(dao.recentHabits(since), now)
+                ReminderPolicy.habitualTime(reading.recentHabits(since), now)
             }
             ReminderKind.EVENING -> {
                 val key = "evening:$day"
@@ -146,22 +145,22 @@ internal class ReadingReminders(context: Context, private val clock: () -> Zoned
 
     private suspend fun deliver(kind: ReminderKind, expected: ZonedDateTime) {
         val selected = universe ?: return
-        val db = PanelDatabase.get(app, selected)
-        db.withTransaction {
-            val now = clock()
-            val day = now.toLocalDate()
-            val dao = db.readings()
-            val hasGoal = ReminderPolicy.hasUnmetGoal(dao.dailyGoals(day.toString()), dao.countOn(day.toString()))
-            if (!hasGoal || plannedTime(kind, dao, now) != expected || !ReminderPolicy.isDue(expected, now) ||
-                universe != selected || !preferences.allows(kind) || !canNotify() ||
-                !ReminderPolicy.canSend(sent(kind, day), lastSent(), now.toInstant())) return@withTransaction
-            val previous = store.getInt("message:$selected", -1)
-            val index = ReminderPolicy.messageIndex(previous)
-            val text = reminderMessage(selected, index)
-            // Persist before posting so process death or a duplicate broadcast cannot post twice.
-            val saved = store.edit().putBoolean("sent:$kind:$day", true)
-                .putLong("lastSent", now.toInstant().toEpochMilli()).putInt("message:$selected", index).commit()
-            if (saved) post(selected, text.first, text.second, kind.ordinal + 1)
+        PanelDatabase.get(app, Universe.MARVEL).withTransaction {
+            PanelDatabase.get(app, Universe.DC).withTransaction delivery@{
+                val now = clock()
+                val day = now.toLocalDate()
+                val hasGoal = ReminderPolicy.hasUnmetGoal(reading.dailyGoals(day.toString()), reading.countOn(day.toString()))
+                if (!hasGoal || plannedTime(kind, now) != expected || !ReminderPolicy.isDue(expected, now) ||
+                    universe != selected || !preferences.allows(kind) || !canNotify() ||
+                    !ReminderPolicy.canSend(sent(kind, day), lastSent(), now.toInstant())) return@delivery
+                val previous = store.getInt("message:$selected", -1)
+                val index = ReminderPolicy.messageIndex(previous)
+                val text = reminderMessage(selected, index)
+                // Persist before posting so process death or a duplicate broadcast cannot post twice.
+                val saved = store.edit().putBoolean("sent:$kind:$day", true)
+                    .putLong("lastSent", now.toInstant().toEpochMilli()).putInt("message:$selected", index).commit()
+                if (saved) post(selected, text.first, text.second, kind.ordinal + 1)
+            }
         }
     }
 

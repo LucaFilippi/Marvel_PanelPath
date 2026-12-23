@@ -4,9 +4,9 @@
 
 *Your comics. Your universe. Your journey.*
 
-PanelPath is a free, open-source Android app by MOSAIK for keeping track of the comics you read. Pick Marvel or DC, find a series, and save the issues you want to read next. Each universe has its own library, sagas, ratings, history, and goals.
+PanelPath is a free, open-source Android app by MOSAIK for keeping track of the comics you read. Pick Marvel or DC, find a series, and save the issues you want to read next. Each universe has its own library, sagas and ratings. Reading history, streaks and goals include both publishers. If existing goals differ for the same period, select which ones to keep.
 
-[Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.1-beta) · [What's new in 2.3.1](release%20notes/RELEASE_NOTES_2.3.1-beta.md) · [Changelog](CHANGELOG.md)
+[Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.7.1-beta) · [What's new in 2.7.1](release%20notes/RELEASE_NOTES_2.7.1-beta.md) · [Changelog](CHANGELOG.md)
 
 ## From discovery to your shelf
 
@@ -20,16 +20,20 @@ Search by series title or issue number, such as `Amazing Spider-Man #1`. Save a 
 
 | Build a saga | Rate an issue | See your activity |
 | :---: | :---: | :---: |
-| [<img src="docs/screenshots/sagas.jpeg" width="220" alt="Two custom sagas with progress bars">](docs/screenshots/sagas.jpeg) | [<img src="docs/screenshots/ratings.jpeg" width="220" alt="Expanded series with individual star ratings">](docs/screenshots/ratings.jpeg) | [<img src="docs/screenshots/activity.jpeg" width="220" alt="Reading activity chart and calendar">](docs/screenshots/activity.jpeg) |
+| [<img src="docs/screenshots/sagas.jpeg" width="220" alt="Two custom sagas with progress bars">](docs/screenshots/sagas.jpeg) | [<img src="docs/screenshots/ratings-260.png" width="220" alt="Overall and Story at four stars, Interior Art at three and Cover Art at five">](docs/screenshots/ratings-260.png) | [<img src="docs/screenshots/activity.jpeg" width="220" alt="Reading activity chart and calendar">](docs/screenshots/activity.jpeg) |
 
+- **Custom Library Folders.** Open **Library → Folders → + New Folder** to organize Marvel and DC together. Use **Add content** to select series and issues, or long-press a library card to choose several folders. A dash means only some selected items belong to that folder. Leave the checkbox untouched to keep those memberships.
+- **Unorganized** shows series without a folder and saved issues whose parent series and issue both lack a folder. Each series is one direct entry. Add an issue separately to highlight it, even in the same folder. Removing an entry or deleting a folder leaves your comics and progress intact.
 - **Sagas.** Put series and individual issues in reading order. If an issue appears in two sagas, marking it read updates both. **Continue Reading** opens the next unfinished issue.
-- **Ratings.** Give an issue zero to five stars. An unrated issue stays distinct from a zero-star review. Expand a series to see which issues shaped its average.
+- **Detailed Ratings.** Give **Overall**, **Story**, **Interior Art** and **Cover Art** separate scores from 0 to 5. Tap **×** to clear just one. Zero counts as a score. Leave any row blank, even Overall. Your old ratings stay under Overall.
+- **PanelPath Wrapped.** Open **Dashboard → Collection** to see your top covers and series, five-star count and averages by publisher. Choose a reading year or all time. Each issue counts once per year, using its current scores. All time also includes covers you rated before reading. The cover minus interior average uses only issues with both scores. A five-star score paired with a lower one earns a spot in the comparison shelves.
+- **Go to Next Unread** keeps your last read, next unread and progress at the top of the series. Tap the button to scroll to the highlighted issue. It stays closed and unread.
 - **Dashboard.** Log first readings and rereads, explore the activity calendar, and compare your pace with a daily, weekly, monthly, or yearly goal. The forecast estimates when you might finish.
-- **Reminders.** Set a daily goal under **Dashboard → Goals**, then enable smart or evening reminders under **Settings → Notifications**. Smart reminders learn from recent reading times. Both types check whether the active universe still has an unfinished daily goal.
+- **Reminders.** Set a daily goal under **Dashboard → Goals**, then enable smart or evening reminders under **Settings → Notifications**. Smart reminders learn from recent reading times. Both types check for unfinished daily goals across both publishers.
 
 ## Get started on Android
 
-1. Open the [v2.3.1-beta release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.3.1-beta), download the signed APK under **Assets**, and open it on Android 8.0 or newer. To keep your collection when upgrading, install over your previous official beta.
+1. Open the [v2.7.1-beta release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.7.1-beta), download the signed APK under **Assets**, and open it on Android 8.0 or newer. To keep your collection when upgrading, install over your previous official beta.
 2. Choose English or Brazilian Portuguese, then select a universe. Choose guest access to try catalog search or start your library with a manual entry.
 3. Switch universes in **Settings**. To check for another official build, open **Settings → Updates**. You can read the release notes before downloading the APK.
 
@@ -37,7 +41,7 @@ Search by series title or issue number, such as `Amazing Spider-Man #1`. Save a 
 
 **Catalog search** needs an internet connection. In **Settings → Data providers**, choose the search order and whether to try another provider when one fails. Metron accepts a username and password, Grand Comics Database supports guest or account access, and Comic Vine uses a personal API key.
 
-**Backups** work offline. Export both universes or just one as JSON, then preview the file before merging or restoring it. Restore creates a local safety copy and replaces only the universes in the file. Use CSV to analyze data from the active universe. Provider credentials stay on the device. PanelPath tracks your reading and does not host comic pages.
+**Backups** work offline. Full JSON backups include empty folders and all memberships. Single-universe files include empty folders and the folders and links for that universe. Merging an older backup preserves your folders. Export both universes or just one as JSON, then preview the file before merging or restoring it. Restore creates a local safety copy and replaces only the universes in the file. New JSON backups include shared goals even for a single universe. Restoring them replaces those goals. The statistics CSV includes global activity and local series and ratings. The reading data CSV covers the active universe. Provider credentials stay on the device. PanelPath tracks your reading and does not host comic pages.
 
 ## Build from source
 

@@ -9,7 +9,9 @@ internal data class UniverseBackup(
     val appVersion: String,
     val exportedAt: String = Instant.now().toString(),
     val preferences: BackupPreferences,
-    val universes: Map<Universe, PanelBackup>
+    val universes: Map<Universe, PanelBackup>,
+    val globalGoals: Boolean = false,
+    val folders: FolderBackup? = null
 )
 
 internal fun PanelBackup.partitionLegacy(includeEmptyDc: Boolean = true): Map<Universe, PanelBackup> {
@@ -54,8 +56,18 @@ internal fun PanelBackup.partitionLegacy(includeEmptyDc: Boolean = true): Map<Un
 }
 
 internal fun validateUniverseBackup(data: UniverseBackup) {
-    require(data.format == "PanelPath" && data.schemaVersion == 3 && data.appVersion.isNotBlank())
+    require(data.format == "PanelPath" && data.schemaVersion in 3..4 && data.appVersion.isNotBlank())
     Instant.parse(data.exportedAt)
+    require((data.schemaVersion == 4) == (data.folders != null))
+    data.folders?.let { backup ->
+        val ids = hashSetOf<String>()
+        val keys = hashSetOf<String>()
+        backup.folders.forEach { row ->
+            require(row.id.isNotBlank() && ids.add(row.id) && row.name == row.name.trim())
+            require(folderNameError(row.name, emptyList()) == null)
+            require(row.normalizedName == folderNameKey(row.name) && keys.add(row.normalizedName))
+        }
+    }
     require(data.universes.isNotEmpty() && data.universes.keys.all { it in Universe.entries })
     data.universes.forEach { (universe, rows) ->
         validateBackup(rows.copy(preferences = data.preferences))

@@ -52,7 +52,9 @@ import java.time.temporal.ChronoUnit
     val strings = LocalContext.current.resources
     val issues by vm.issues.collectAsStateWithLifecycle()
     val events by vm.readingEvents.collectAsStateWithLifecycle()
-    val goals by vm.readingGoals.collectAsStateWithLifecycle()
+    val global by vm.globalEvents.collectAsStateWithLifecycle()
+    val historyIssues by vm.historyIssues.collectAsStateWithLifecycle()
+    val goalState by vm.goalState.collectAsStateWithLifecycle()
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     val entries by vm.sagaEntries.collectAsStateWithLifecycle()
     val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
@@ -77,11 +79,13 @@ import java.time.temporal.ChronoUnit
             issue.copy(publisher = issue.publisher ?: parent?.publisher, series = issue.series.ifBlank { parent?.title.orEmpty() })
         }
     }
-    val byId = remember(catalogIssues) { catalogIssues.associateBy { it.id } }
+    val byId = remember(catalogIssues) { catalogIssues.associateBy { vm.universe.readingKey(it.id) } }
     val sagaIssueIds = remember(sagaId, entries, tracked) { sagaId?.let { id -> sagaOrderedIssueIds(entries.filter { it.sagaId == id }, tracked).toSet() } }
-    val metadataEvents = remember(events, catalogIssues, seriesKey, sagaIssueIds, publisher, reread) {
+    val localFilter = seriesKey != null || sagaId != null || publisher != null
+    val metadataEvents = remember(global, byId, seriesKey, sagaIssueIds, publisher, reread) {
+        if (!localFilter) return@remember global.filter { reread == null || it.reread == reread }
         val selection = ReadingSelection(seriesKey, sagaIssueIds, publisher, reread)
-        events.filter { selection.matches(it, byId[it.issueId]) }
+        global.filter { selection.matches(it, byId[it.issueId]) }
     }
     val custom = runCatching { ReadingWindow(LocalDate.parse(startText), LocalDate.parse(endText)).also { require(!it.end.isAfter(today)) } }.getOrNull()
     val invalidCustom = range == ReadingRange.CUSTOM.name && custom == null
@@ -96,17 +100,17 @@ import java.time.temporal.ChronoUnit
         val matches = data.events.filter { it.date()?.let { date -> date in detail } == true }
         AlertDialog(onDismissRequest = { detailWindow = null }, title = { Text("${detail.start.displayDate(strings)} — ${detail.end.displayDate(strings)}") },
             text = { Column { Text(strings.getString(R.string.ui_readings_distinct_comics, matches.size, matches.map { it.issueId }.toSet().size))
-                ReadingEventList(vm, matches, byId, onIssue) } },
+                ReadingEventList(vm, matches, historyIssues, onIssue) } },
             confirmButton = { TextButton(onClick = { detailWindow = null }) { Text(strings.getString(R.string.ui_close)) } })
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PanelHeader(strings.getString(R.string.ui_reading_analytics), "", onSettings)
+        PanelHeader(strings.getString(R.string.ui_reading_analytics), if (localFilter && tab != 3) vm.universe.label else strings.getString(R.string.global_reading), onSettings)
         ReadingTabs(tab) { tab = it }
         var filters by rememberSaveable { mutableStateOf(false) }
         val listState = rememberLazyListState()
         val scope = rememberCoroutineScope()
         FlowRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
+            if (tab != 3) FilterChip(
                 selected = filters, onClick = {
                     filters = !filters
                     if (filters) scope.launch { listState.scrollToItem(0) }
@@ -114,7 +118,8 @@ import java.time.temporal.ChronoUnit
                 label = { Text(strings.getString(R.string.ui_filters, ReadingRange.valueOf(range).displayName(strings))) },
                 leadingIcon = { Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) }
             )
-            Button(onClick = { addReading = true }, colors = panelActionColors()) {
+            Button(onClick = { addReading = true }, shape = PanelShape.control, colors = panelActionColors(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                 Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(strings.getString(R.string.ui_log_reading))
@@ -122,7 +127,7 @@ import java.time.temporal.ChronoUnit
         }
         LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)) {
-            if (filters) item(key = "filters") {
+            if (filters && tab != 3) item(key = "filters") {
                 AnalyticsCard(strings.getString(R.string.ui_reading_filters)) {
                     AnalyticsChoice(strings.getString(R.string.ui_period), range, ReadingRange.values().map { it.name }, { ReadingRange.valueOf(it).displayName(strings) }) { range = it }
                     if (range == ReadingRange.CUSTOM.name) {
@@ -137,6 +142,10 @@ import java.time.temporal.ChronoUnit
                     AnalyticsChoice(strings.getString(R.string.ui_type), reread, listOf(null, false, true), { if (it == null) strings.getString(R.string.ui_all_8a3c3) else if (it) strings.getString(R.string.ui_rereads) else strings.getString(R.string.ui_first_reads) }) { reread = it }
                     TextButton(onClick = { range = ReadingRange.ALL.name; seriesKey = null; sagaId = null; publisher = null; reread = null }) { Text(strings.getString(R.string.ui_clear_filters)) }
                 }
+            }
+            if (tab == 3) {
+                item { ReadingGoalsPanel(vm, goalState.active, global, today) }
+                return@LazyColumn
             }
             if (invalidCustom) {
                 item {
@@ -183,13 +192,12 @@ import java.time.temporal.ChronoUnit
                                 if (oldestFirst) compareValues(a.readDate, b.readDate) else compareValues(b.readDate, a.readDate)
                             }.thenBy { if (oldestFirst) it.readTime ?: "" else "" }.thenByDescending { if (oldestFirst) "" else it.readTime ?: "" })
                         }
-                        ReadingEventList(vm, ordered, byId, onIssue)
+                        ReadingEventList(vm, ordered, historyIssues, onIssue)
                     } }
                 }
                 2 -> {
-                    item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { ReadingHabits(data, today) } }
+                    item { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { ReadingHabits(data, today, global) } }
                 }
-                3 -> item { ReadingGoalsPanel(vm, goals, data, today) }
                 4 -> item { ReadingForecast(data, today, catalogIssues, series, sagas, entries, tracked, seriesKey, sagaIssueIds, publisher) }
             }
         }
@@ -202,9 +210,11 @@ import java.time.temporal.ChronoUnit
         listOf(strings.getString(R.string.ui_overview), strings.getString(R.string.ui_activity), strings.getString(R.string.ui_habits), strings.getString(R.string.ui_goals), strings.getString(R.string.ui_forecast)).forEachIndexed { index, name ->
             Tab(selected = selectedTab == index, onClick = { onSelect(index) },
                 modifier = Modifier.heightIn(min = 48.dp),
-                selectedContentColor = PanelPalette.ink, unselectedContentColor = PanelPalette.muted) {
+                selectedContentColor = PanelPalette.accent, unselectedContentColor = PanelPalette.muted) {
                 Text(name, Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
-                    textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                    textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selectedTab == index) androidx.compose.ui.text.font.FontWeight.Bold
+                        else androidx.compose.ui.text.font.FontWeight.Medium)
             }
         }
     }
@@ -275,7 +285,7 @@ import java.time.temporal.ChronoUnit
     }
 }
 
-@Composable private fun ReadingHabits(data: ReadingMetrics, today: LocalDate) {
+@Composable private fun ReadingHabits(data: ReadingMetrics, today: LocalDate, global: List<ReadingEvent>) {
     val strings = LocalContext.current.resources
     AnalyticsCard(strings.getString(R.string.ui_reading_habits)) {
         val names = listOf(strings.getString(R.string.ui_monday), strings.getString(R.string.ui_tuesday), strings.getString(R.string.ui_wednesday), strings.getString(R.string.ui_thursday), strings.getString(R.string.ui_friday), strings.getString(R.string.ui_saturday), strings.getString(R.string.ui_sunday))
@@ -302,13 +312,15 @@ import java.time.temporal.ChronoUnit
             }
         }
     }
+    val streaks = remember(global, today) { readingStreaks(global.mapNotNull { it.date() }, today) }
+    val current = streaks.current(today)
     AnalyticsCard(strings.getString(R.string.ui_reading_streaks)) {
-        Text(strings.getString(R.string.ui_current_days_started, data.currentStreak?.days ?: 0, data.currentStreak?.start?.displayDate(strings) ?: "—"))
-        Text(strings.getString(R.string.ui_longest_in_this_filter_days, data.streaks.maxOfOrNull { it.days } ?: 0))
-        Text(strings.getString(R.string.ui_active_days_this_month, data.daily.count { it.value > 0 && it.date.year == today.year && it.date.month == today.month }))
+        Text(strings.getString(R.string.ui_current_days_started, current?.days ?: 0, current?.start?.displayDate(strings) ?: "—"))
+        Text(strings.getString(R.string.ui_longest_in_this_filter_days, streaks.maxOfOrNull { it.days } ?: 0))
+        Text(strings.getString(R.string.ui_active_days_this_month, global.mapNotNull { it.date() }.distinct().count { it.year == today.year && it.month == today.month }))
         Text(strings.getString(R.string.ui_streaks_follow_the_global_filter_choose_all_time_to_see_your), style = MaterialTheme.typography.bodySmall)
         LazyColumn(Modifier.heightIn(max = 220.dp)) {
-            items(data.streaks.asReversed(), key = { it.start.toString() }) { streak -> Text(strings.getString(R.string.ui_days, streak.start.displayDate(strings), streak.end.displayDate(strings), streak.days)) }
+            items(streaks.asReversed(), key = { it.start.toString() }) { streak -> Text(strings.getString(R.string.ui_days, streak.start.displayDate(strings), streak.end.displayDate(strings), streak.days)) }
         }
     }
 }

@@ -14,8 +14,12 @@ fun seriesReadingProgress(series: SavedSeries, issues: List<SavedIssue>): Series
 
 fun filterLibrarySeries(series: List<SavedSeries>, issues: List<SavedIssue>, filter: LibraryFilter, query: String): List<SeriesReadingProgress> {
     val normalized = query.searchKey()
+    val members = issues.groupBy { it.metronSeriesId }
     return series.filter { it.inLibrary && (normalized.isEmpty() || it.title.searchKey().contains(normalized)) }
-        .map { seriesReadingProgress(it, issues) }
+        .map { parent ->
+            val candidates = parent.catalogLinks().keys().flatMap { members[it].orEmpty() }
+            seriesReadingProgress(parent, candidates)
+        }
         .filter { progress -> when (filter) {
             LibraryFilter.ALL -> true
             LibraryFilter.FAVORITES -> progress.series.favorite
@@ -37,7 +41,7 @@ fun sortLibrarySeries(rows: List<SeriesReadingProgress>, sort: LibrarySort): Lis
 }
 
 fun continueReadingSeries(series: List<SavedSeries>, issues: List<SavedIssue>): List<SeriesReadingProgress> =
-    series.filter { it.inLibrary }.map { seriesReadingProgress(it, issues) }
+    filterLibrarySeries(series, issues, LibraryFilter.ALL, "")
         .filter { row -> row.completed > 0 && row.nextIssue != null && !(row.series.issueCount != null && row.issues.size >= row.series.issueCount && row.completed >= row.series.issueCount) }
         .sortedByDescending { row -> row.issues.filter { it.status == ReadingStatus.COMPLETED }.maxOfOrNull { it.completedAt ?: it.modifiedAt } ?: 0L }
 

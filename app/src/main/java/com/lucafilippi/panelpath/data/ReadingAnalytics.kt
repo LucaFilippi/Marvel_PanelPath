@@ -4,11 +4,12 @@ import java.util.Calendar
 
 data class SeriesRating(
     val key: String, val title: String, val year: Int?, val cover: String?,
-    val metronSeriesId: Int?, val issues: List<SavedIssue>, val knownCount: Int?
+    val metronSeriesId: Int?, val issues: List<SavedIssue>, val knownCount: Int?,
+    val category: RatingCategory = RatingCategory.OVERALL
 ) {
-    val rated = issues.filter { it.rating != null }
-    val average: Double? = rated.takeIf { it.isNotEmpty() }?.map { it.rating!!.toDouble() }?.average()
-    val latestRating: Long = rated.mapNotNull { it.ratingUpdatedAt }.maxOrNull() ?: 0L
+    val rated = issues.filter { it.score(category) != null }
+    val average: Double? = rated.takeIf { it.isNotEmpty() }?.map { it.score(category)!!.toDouble() }?.average()
+    val latestRating: Long = rated.mapNotNull { it.scoredAt(category) }.maxOrNull() ?: 0L
     val completed: Int = issues.count { it.status == ReadingStatus.COMPLETED }
 }
 
@@ -25,7 +26,8 @@ data class ReadingSnapshot(
     val missingCompletionDates: Int
 )
 
-fun seriesRatings(issues: List<SavedIssue>, series: List<SavedSeries>): List<SeriesRating> {
+fun seriesRatings(issues: List<SavedIssue>, series: List<SavedSeries>,
+    category: RatingCategory = RatingCategory.OVERALL): List<SeriesRating> {
     val saved = series.associateBy { it.metronId }
     return issues.distinctBy { it.id }.withCanonicalSeries(series).groupBy { issue ->
         issue.metronSeriesId?.let { "metron:$it" }
@@ -36,24 +38,25 @@ fun seriesRatings(issues: List<SavedIssue>, series: List<SavedSeries>): List<Ser
         SeriesRating(key, parent?.title.seriesLabel().takeIf { parent != null } ?: first.series.validTitle() ?: first.title.issueLabel(), parent?.year ?: first.year,
             parent?.image ?: members.firstNotNullOfOrNull { it.image }, first.metronSeriesId,
             members.sortedWith(compareBy({ it.number.toDoubleOrNull() ?: Double.MAX_VALUE }, { it.number })),
-            parent?.issueCount)
+            parent?.issueCount, category)
     }
 }
 
 fun readingSnapshot(
     issues: List<SavedIssue>, series: List<SavedSeries>, sagas: List<Saga>,
-    entries: List<SagaEntry>, tracked: List<SagaTrackedIssue>, readingEvents: List<ReadingEvent>? = null
+    entries: List<SagaEntry>, tracked: List<SagaTrackedIssue>, readingEvents: List<ReadingEvent>? = null,
+    category: RatingCategory = RatingCategory.OVERALL
 ): ReadingSnapshot {
     val unique = issues.distinctBy { it.id }
     val library = unique.filter { it.inLibrary }
-    val rated = unique.filter { it.rating != null }
-    val groups = seriesRatings(unique, series)
+    val rated = unique.filter { it.score(category) != null }
+    val groups = seriesRatings(unique, series, category)
     val sagaProgresses = sagas.map { saga -> sagaProgress(entries.filter { it.sagaId == saga.id }, tracked, unique) }
     val years = rated.filter { it.year != null }.groupBy { it.year!! }.map { (year, values) ->
-        RatingYear(year, values.map { it.rating!!.toDouble() }.average(), values.size)
+        RatingYear(year, values.map { it.score(category)!!.toDouble() }.average(), values.size)
     }.sortedBy { it.year }
     val decades = rated.filter { it.year != null }.groupBy { it.year!! / 10 * 10 }.map { (decade, values) ->
-        RatingDecade(decade, values.map { it.rating!!.toDouble() }.average(), values.size)
+        RatingDecade(decade, values.map { it.score(category)!!.toDouble() }.average(), values.size)
     }.sortedBy { it.decade }
     val dated = unique.filter { it.status == ReadingStatus.COMPLETED && it.completedAt != null }
     val legacyMonths = dated.groupBy { issue ->
@@ -68,12 +71,12 @@ fun readingSnapshot(
     return ReadingSnapshot(
         librarySeries = (series.filter { it.inLibrary }.map { "metron:${it.metronId}" } +
             seriesRatings(library, series).map { it.key }).toSet().size, libraryIssues = library.size,
-        issuesRead = unique.count { it.status == ReadingStatus.COMPLETED }, ratedIssues = rated.size,
-        averageRating = rated.takeIf { it.isNotEmpty() }?.map { it.rating!!.toDouble() }?.average(),
+        issuesRead = readingEvents?.distinctBy { it.issueId }?.size ?: unique.count { it.status == ReadingStatus.COMPLETED }, ratedIssues = rated.size,
+        averageRating = rated.takeIf { it.isNotEmpty() }?.map { it.score(category)!!.toDouble() }?.average(),
         completedSagas = sagaProgresses.count { it.total > 0 && it.completed == it.total },
         activeSagas = sagaProgresses.count { it.total > 0 && it.completed < it.total },
         readingIssues = unique.count { it.status == ReadingStatus.READING }, byYear = years,
-        distribution = (0..5).associateWith { star -> rated.count { it.rating == star } },
+        distribution = (0..5).associateWith { star -> rated.count { it.score(category) == star } },
         topSeries = groups.filter { it.average != null }.sortedWith(compareByDescending<SeriesRating> { it.average }.thenByDescending { it.rated.size }).take(10),
         byDecade = decades, byMonth = months,
         missingCompletionDates = readingEvents?.count { it.date() == null } ?: unique.count { it.status == ReadingStatus.COMPLETED && it.completedAt == null }

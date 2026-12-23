@@ -155,7 +155,10 @@ import com.lucafilippi.panelpath.data.*
                                 }.padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("#${issue.number.ifBlank { "?" }} ${issue.title}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text("${issue.status.label()}${issue.rating?.let { " Â· $it / 5 â˜…" } ?: ""}",
+                                        val scores = RatingCategory.entries.mapNotNull { key ->
+                                            issue.score(key)?.let { "${key.label(strings)} $it ★" }
+                                        }
+                                        Text((listOf(issue.status.label()) + scores).joinToString(" · "),
                                             color = if (read) PanelPalette.success else PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                                     }
                                     TextButton(onClick = { vm.setStatus(issue, if (issue.status == ReadingStatus.COMPLETED) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED) }) { Text(if (issue.status == ReadingStatus.COMPLETED) strings.getString(R.string.ui_unread) else strings.getString(R.string.ui_read_852b4)) }

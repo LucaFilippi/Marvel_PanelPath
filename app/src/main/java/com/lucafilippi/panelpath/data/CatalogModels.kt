@@ -72,7 +72,8 @@ data class CatalogIssue(
     val id: Int, val series: CatalogIssueSeries? = null, val number: String? = null,
     val issue: String? = null, val image: String? = null, val coverDate: String? = null,
     val desc: String? = null, val publisher: CatalogPublisher? = null,
-    val links: CatalogLinks = CatalogLinks(), val variant: String? = null
+    val links: CatalogLinks = CatalogLinks(), val variant: String? = null,
+    val credits: List<CreatorCredit>? = null
 )
 
 enum class ProviderStatus { NOT_CONFIGURED, UNTESTED, GUEST, CONNECTED, INVALID_CREDENTIALS, RATE_LIMIT, UNAVAILABLE }

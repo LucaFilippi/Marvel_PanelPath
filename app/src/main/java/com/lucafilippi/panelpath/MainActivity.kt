@@ -43,7 +43,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -174,7 +177,7 @@ enum class MembershipMode { ALL, SELECTED, RANGE }
 internal class PanelViewModel(
     app: Application,
     val universe: Universe,
-    storage: UniverseStorage,
+    private val storage: UniverseStorage,
     private val catalog: ComicProviderManager
 ) : AndroidViewModel(app) {
     private fun uiResources(): Resources {
@@ -186,6 +189,20 @@ internal class PanelViewModel(
     private val preferences = AppPreferences(app, storage.database(Universe.MARVEL))
     val libraryPreferences = preferences.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), BackupPreferences())
     val backupFiles = BackupFiles(app, storage, universe)
+    val folderStore = storage.folders
+    val folderIndex = folderStore.index.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    val folderLibrary = folderStore.library.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun folderAction(success: Int, action: suspend () -> Unit) = viewModelScope.launch {
+        try {
+            action()
+            message.value = uiResources().getString(success)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            message.value = uiResources().getString(R.string.folder_error)
+        }
+    }
     fun updateLibraryPreferences(transform: (BackupPreferences) -> BackupPreferences) = viewModelScope.launch { preferences.update(transform) }
     suspend fun initializeBackupPreferences() = preferences.initialize()
     val metadataProgress = MutableStateFlow<MetadataProgress?>(null)
@@ -194,7 +211,12 @@ internal class PanelViewModel(
     private val readingLog = ReadingLogRepository(appDb)
     suspend fun ongoingReading() = appDb.readings().ongoingReading()
     val readingEvents = readingLog.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val readingGoals = readingLog.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val globalEvents = storage.reading.events.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val historyIssues = storage.reading.historyIssues.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+    val goalState = storage.reading.goals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), GlobalGoals(emptyList(), emptySet()))
+    fun chooseGoals(state: GlobalGoals, keep: Set<GoalChoice>) = viewModelScope.launch {
+        storage.chooseGoals(state, keep)
+    }
     fun recordReadings(issueIds: List<String>, date: java.time.LocalDate, time: java.time.LocalTime?, requestId: String,
         completedNow: Boolean, onDone: () -> Unit) = viewModelScope.launch {
         try {
@@ -208,11 +230,11 @@ internal class PanelViewModel(
         try { readingLog.record(issueId, date, time, requestId); onDone() } catch (e: IllegalArgumentException) { message.value = readingError(e) }
     }
     fun editReading(id: String, date: java.time.LocalDate, time: java.time.LocalTime?, onDone: () -> Unit) = viewModelScope.launch {
-        try { readingLog.edit(id, date, time) } catch (e: IllegalArgumentException) { message.value = readingError(e) } finally { onDone() }
+        try { storage.reading.edit(id, date, time) } catch (e: IllegalArgumentException) { message.value = readingError(e) } finally { onDone() }
     }
-    fun deleteReading(id: String) = viewModelScope.launch { readingLog.delete(id) }
+    fun deleteReading(id: String) = viewModelScope.launch { storage.reading.delete(id) }
     fun saveReadingGoal(goal: ReadingGoal, onDone: () -> Unit = {}) = viewModelScope.launch {
-        try { readingLog.saveGoal(goal); onDone() } catch (e: IllegalArgumentException) { message.value = uiResources().getString(R.string.goal_validation_error) }
+        try { storage.reading.saveGoal(goal); onDone() } catch (e: IllegalArgumentException) { message.value = uiResources().getString(R.string.goal_validation_error) }
     }
     private fun readingError(error: IllegalArgumentException) = uiResources().getString(when (error.message) {
         "A leitura nÃƒÂ£o pode estar no futuro." -> R.string.future_reading_error
@@ -220,7 +242,7 @@ internal class PanelViewModel(
         else -> R.string.reading_validation_error
     })
 
-    fun deleteReadingGoal(id: String) = viewModelScope.launch { readingLog.deleteGoal(id) }
+    fun deleteReadingGoal(id: String) = viewModelScope.launch { storage.reading.deleteGoal(id) }
     internal val providerPreferences = catalog.preferences
     internal val providerConnections = catalog.connections
     private val metadataRepair = MetadataRepair(appDb, { catalog.seriesDetail(it, universe) }, { catalog.issue(it, universe) })
@@ -334,18 +356,28 @@ internal class PanelViewModel(
     }
     fun setStatus(issue: SavedIssue, status: ReadingStatus) { bulkAction(listOf(issue), if (status == ReadingStatus.COMPLETED) "Read" else if (status == ReadingStatus.WANT_TO_READ) "Unread" else "Reading") }
 
-    fun rate(issue: SavedIssue, rating: Int?) = viewModelScope.launch { library.setRating(issue, rating) }
-    fun rateRemote(issue: CatalogIssue, rating: Int?) = viewModelScope.launch { library.setRating(library.ensureRemote(issue), rating) }
+    fun rate(issue: SavedIssue, category: RatingCategory, rating: Int?) = viewModelScope.launch {
+        library.setRating(issue, rating, category)
+    }
+    fun rateRemote(issue: CatalogIssue, category: RatingCategory, rating: Int?) = viewModelScope.launch {
+        library.setRating(library.ensureRemote(issue), rating, category)
+    }
     fun setRemoteStatus(issue: CatalogIssue, status: ReadingStatus) = viewModelScope.launch {
         val canonical = library.ensureRemote(issue); library.setStatus(canonical, status); sagaRepo.recordIssueActivity(canonical.id)
     }
-    fun remove(issue: SavedIssue, onDone: () -> Unit) = viewModelScope.launch { library.remove(issue); onDone() }
+    fun remove(issue: SavedIssue, onDone: () -> Unit) = viewModelScope.launch {
+        folderStore.release(FolderTarget(universe, FolderKind.ISSUE, issue.id)) { library.remove(issue) }
+        onDone()
+    }
     fun saveLocalIssue(issue: SavedIssue) = viewModelScope.launch { library.save(issue) }
     fun prepareReading(issue: CatalogIssue, onReady: (SavedIssue) -> Unit) = viewModelScope.launch { onReady(library.ensureRemote(issue)) }
     fun queueRemote(issue: CatalogIssue) = viewModelScope.launch { library.queue(library.ensureRemote(issue)) }
     fun queueIssue(issue: SavedIssue) = viewModelScope.launch { library.queue(issue) }
     fun unqueueIssue(issue: SavedIssue) { bulkAction(listOf(issue), "Remove") }
     fun reorderQueue(issues: List<SavedIssue>) = viewModelScope.launch { library.reorderQueue(issues.map { it.id }) }
+    fun favoriteIn(home: Universe, series: SavedSeries) = viewModelScope.launch {
+        storage.database(home).sagas().setFavorite(series.metronId, !series.favorite)
+    }
     fun favoriteSeries(metronId: Int, favorite: Boolean) = viewModelScope.launch { appDb.sagas().setFavorite(metronId, favorite) }
     internal fun chooseSearchProvider(provider: ComicProvider?) {
         searchProvider.value = provider
@@ -464,6 +496,7 @@ internal class PanelViewModel(
     fun loadMoreIssues() {
         if (seriesBusy.value || !issuesHasNext.value) return
         val id = seriesId
+        seriesFailure.value = null
         seriesBusy.value = true
         seriesJob = viewModelScope.launch {
             try { fetchIssuePage(id) }
@@ -474,11 +507,13 @@ internal class PanelViewModel(
     private suspend fun fetchIssuePage(id: Int) {
         when (val result = catalog.issues(id, issuePage + 1, universe)) {
             is ApiResult.Success -> {
+                currentCoroutineContext().ensureActive()
+                val previousSize = seriesIssues.value.size
                 issuePage++
                 seriesIssues.value = (seriesIssues.value + result.value.results).distinctBy { it.id }
-                issuesHasNext.value = result.value.next != null
+                issuesHasNext.value = result.value.next != null && seriesIssues.value.size > previousSize
                 sagaRepo.fillSeriesCover(id, result.value.results.firstOrNull()?.image)
-                result.value.results.forEach { if (library.findCatalogIssue(it.id) != null) library.ensureRemote(it) }
+                library.refreshSavedIssues(result.value.results)
             }
             is ApiResult.Failure -> seriesFailure.value = result.message
         }
@@ -515,7 +550,10 @@ internal class PanelViewModel(
         if (ComicProvider.fromKey(dto.id) == ComicProvider.METRON && (dto.series.validTitle() == null || dto.volume == null)) repairMetadata(false)
         message.value = uiResources().getString(R.string.ui_series_saved_to_your_library)
     }
-    fun removeSeries(series: SavedSeries, onDone: () -> Unit) = viewModelScope.launch { sagaRepo.removeSeries(series); onDone() }
+    fun removeSeries(series: SavedSeries, onDone: () -> Unit) = viewModelScope.launch {
+        folderStore.release(FolderTarget(universe, FolderKind.SERIES, series.id)) { sagaRepo.removeSeries(series) }
+        onDone()
+    }
     fun createSaga(name: String, description: String, onDone: (String) -> Unit) = viewModelScope.launch {
         if (name.isBlank()) { message.value = uiResources().getString(R.string.ui_saga_name_is_required); return@launch }
         onDone(sagaRepo.createSaga(name, description).id)
@@ -587,6 +625,8 @@ internal class PanelViewModel(
     onReminderOpened: () -> Unit
 ) {
     val strings = LocalContext.current.resources
+    val goalState by vm.goalState.collectAsStateWithLifecycle()
+    if (goalState.conflicts.isNotEmpty()) GoalConflictDialog(vm, goalState)
     val profile by vm.profile.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val updateVm: UpdateViewModel = viewModel()
@@ -619,6 +659,28 @@ internal class PanelViewModel(
     }
     val message by vm.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val owner = checkNotNull(androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current)
+    fun openFolder(id: String?) { nav.navigate(if (id == null) "unorganized" else "folder/${Uri.encode(id)}") }
+    fun openMember(item: FolderItem) {
+        val home = item.target.universe.name
+        val series = item.series
+        if (series != null) nav.navigate("folder-series/$home/${series.metronId}")
+        else nav.navigate("folder-issue/$home/${Uri.encode(item.target.itemId)}")
+    }
+    // Resolve against the owning database without switching the user's active library.
+    @Composable fun MemberScreen(home: Universe, content: @Composable (PanelViewModel) -> Unit) {
+        val memberVm = if (home == vm.universe) vm else viewModel<PanelViewModel>(
+            viewModelStoreOwner = owner, key = home.name, factory = viewModelFactory {
+                initializer { PanelViewModel(vm.getApplication(), home, session.storage, session.catalog) }
+            })
+        if (memberVm !== vm) {
+            val notice by memberVm.message.collectAsStateWithLifecycle()
+            LaunchedEffect(notice) {
+                notice?.let { snackbar.showSnackbar(it); memberVm.clearMessage() }
+            }
+        }
+        PanelTheme(home) { content(memberVm) }
+    }
     LaunchedEffect(message) { message?.let { val undo = vm.undoAction; vm.undoAction = null; if (snackbar.showSnackbar(it, actionLabel = if (undo != null) strings.getString(R.string.ui_undo) else null) == SnackbarResult.ActionPerformed) undo?.invoke(); vm.clearMessage() } }
     Scaffold(containerColor = PanelPalette.background, snackbarHost = { SnackbarHost(snackbar) }, bottomBar = {
         if ((profile != null || step != null) && (route == "home" || route == "library" || route == "queue" || route == "sagas" || route == "ratings" || route == "dashboard" || route.startsWith("search"))) {
@@ -634,7 +696,15 @@ internal class PanelViewModel(
                 route.startsWith("search") -> "search"
                 else -> route
             }
-            val compactLabels = LocalDensity.current.fontScale >= 1.6f
+            val scale = LocalDensity.current.fontScale
+            val compactLabels = scale >= 1.6f
+            val labelStyle = MaterialTheme.typography.labelSmall
+            // Keep long labels together in the five equal tabs on small screens.
+            val tabWidth = LocalConfiguration.current.screenWidthDp / destinations.size
+            val labelWidth = ((tabWidth - 2) / (58f * scale)).coerceIn(.72f, 1f)
+            val tabStyle = if (labelWidth == 1f) labelStyle else labelStyle.copy(
+                textGeometricTransform = TextGeometricTransform(scaleX = labelWidth)
+            )
             Column(Modifier.background(PanelPalette.surface)) {
                 HorizontalDivider(color = PanelPalette.border)
                 if (compactLabels) {
@@ -653,20 +723,21 @@ internal class PanelViewModel(
                                 .selectable(selected = selected, enabled = step == null, role = Role.Tab) {
                                     nav.navigate(destination) { popUpTo("home"); launchSingleTop = true; restoreState = true }
                                 }.semantics { if (compactLabels) contentDescription = label }
-                                .padding(horizontal = 3.dp, vertical = 4.dp),
+                                .padding(horizontal = 1.dp, vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = if (compactLabels) Arrangement.Center else Arrangement.spacedBy(2.dp)
                         ) {
                             Box(
-                                Modifier.size(44.dp, 28.dp).clip(PanelShape.control)
+                                Modifier.size(48.dp, 28.dp).clip(PanelShape.control)
                                     .background(if (selected) PanelPalette.editorial else Color.Transparent),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(icon, contentDescription = null, tint = if (selected) PanelPalette.accent else PanelPalette.muted, modifier = Modifier.size(21.dp))
+                                Icon(icon, contentDescription = null, tint = if (selected) PanelPalette.accent else PanelPalette.muted, modifier = Modifier.size(22.dp))
                             }
                             if (!compactLabels) {
                                 Text(label, color = if (selected) PanelPalette.ink else PanelPalette.muted,
-                                    style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                                    style = tabStyle, textAlign = TextAlign.Center,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                             }
                         }
                     }
@@ -687,8 +758,41 @@ internal class PanelViewModel(
                 ) {
                     composable("home") { if (profile == null) WelcomeScreen(vm, { nav.navigate("backup") }, { provider ->
                         nav.navigate("providers?edit=${provider.name}")
-                    }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
-                    composable("library") { LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }) }
+                    }) { nav.navigate("library") } else LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }, ::openFolder) }
+                    composable("library") { LibraryV2Screen(vm, { nav.navigate("manual") }, { nav.navigate("saved/$it") }, { nav.navigate("series/$it") }, { nav.navigate("saga/$it") }, { nav.navigate("settings") }, { nav.navigate("queue") }, { nav.navigate("history") }, ::openFolder) }
+                    composable("unorganized") {
+                        FolderContents(vm, null, false, { nav.popBackStack() }, {}, ::openMember)
+                    }
+                    composable("folder/{id}") { entry ->
+                        val id = requireNotNull(entry.arguments?.getString("id"))
+                        FolderContents(vm, id, false, { nav.popBackStack() },
+                            { nav.navigate("folder-add/${Uri.encode(id)}") }, ::openMember)
+                    }
+                    composable("folder-add/{id}") { entry ->
+                        FolderContents(vm, requireNotNull(entry.arguments?.getString("id")), true,
+                            { nav.popBackStack() }, {}, {})
+                    }
+                    composable("folder-issue/{home}/{id}") { entry ->
+                        val args = requireNotNull(entry.arguments)
+                        MemberScreen(Universe.valueOf(requireNotNull(args.getString("home")))) { local ->
+                            SavedDetailsV2Screen(local, requireNotNull(args.getString("id"))) { nav.popBackStack() }
+                        }
+                    }
+                    composable("folder-series/{home}/{id}") { entry ->
+                        val args = requireNotNull(entry.arguments)
+                        val home = requireNotNull(args.getString("home"))
+                        MemberScreen(Universe.valueOf(home)) { local ->
+                            SeriesV2Screen(local, requireNotNull(args.getString("id")).toInt(), "",
+                                { nav.navigate("folder-catalog/$home/$it") },
+                                { nav.navigate("folder-issue/$home/${Uri.encode(it)}") })
+                        }
+                    }
+                    composable("folder-catalog/{home}/{id}") { entry ->
+                        val args = requireNotNull(entry.arguments)
+                        MemberScreen(Universe.valueOf(requireNotNull(args.getString("home")))) { local ->
+                            RemoteIssueV2Screen(local, requireNotNull(args.getString("id")).toInt(), "") { nav.popBackStack() }
+                        }
+                    }
                     composable("queue") { ReadingQueueScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("history") { ReadingHistoryScreen(vm, { nav.navigate("saved/$it") }, { nav.navigate("settings") }) }
                     composable("manual") { ManualScreen(vm) { nav.popBackStack() } }
@@ -796,14 +900,14 @@ internal class PanelViewModel(
 
 @Composable internal fun IssueCard(title: String, series: String, number: String, image: String?, subtitle: String, onClick: () -> Unit) {
     val strings = LocalContext.current.resources
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, PanelPalette.border),
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = PanelShape.card, border = BorderStroke(1.dp, PanelPalette.border),
         colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CoverArt(image, title, Modifier.size(58.dp, 84.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title.displayIssueTitle(strings), style = MaterialTheme.typography.titleMedium)
-                val context = listOfNotNull(series.validTitle(), number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" Ã‚Â· ")
+                val context = listOfNotNull(series.validTitle(), number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
                 if (context.isNotEmpty()) Text(context, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                 Text(subtitle, color = if (subtitle == ReadingStatus.COMPLETED.label()) PanelPalette.success else PanelPalette.accent,
                     style = MaterialTheme.typography.labelMedium)
@@ -862,7 +966,7 @@ internal class PanelViewModel(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         issue.image?.let { AsyncImage(it, strings.getString(R.string.ui_cover), Modifier.height(240.dp).fillMaxWidth()) }
         Text(issue.title, style = MaterialTheme.typography.headlineMedium)
-        Text(listOf(issue.series, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.year?.toString()).filterNotNull().joinToString(" Ã‚Â· "))
+        Text(listOf(issue.series, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.year?.toString()).filterNotNull().joinToString(" · "))
         issue.description?.let { Text(it) }; issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it)) }
         Text(strings.getString(R.string.ui_source, issue.source.displayName(strings)))
         StatusPicker(issue.status) { vm.setStatus(issue, it) }

@@ -22,9 +22,13 @@ import java.time.format.DateTimeFormatter
 @Composable internal fun IssueQuickActions(vm: PanelViewModel, issue: SavedIssue, onIssue: (String) -> Unit) {
     val strings = LocalContext.current.resources
     var menu by remember { mutableStateOf(false) }
+    var folders by remember { mutableStateOf(false) }
+    if (folders) FolderSheet(vm, setOf(FolderTarget(vm.universe, FolderKind.ISSUE, issue.id)), { folders = false })
     Box {
         TextButton(onClick = { menu = true }) { Text(strings.getString(R.string.ui_issue_actions)) }
         DropdownMenu(menu, { menu = false }) {
+            if (issue.inLibrary) DropdownMenuItem(text = { Text(strings.getString(R.string.folder_add)) },
+                onClick = { menu = false; folders = true })
             DropdownMenuItem(text = { Text(if (issue.status == ReadingStatus.COMPLETED) strings.getString(R.string.ui_mark_unread) else strings.getString(R.string.ui_mark_read)) }, onClick = { menu = false; vm.setStatus(issue, if (issue.status == ReadingStatus.COMPLETED) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED) })
             DropdownMenuItem(text = { Text(if (issue.queued) strings.getString(R.string.ui_remove_from_queue) else strings.getString(R.string.ui_add_to_queue)) }, enabled = issue.queued || issue.status != ReadingStatus.COMPLETED, onClick = { menu = false; if (issue.queued) vm.unqueueIssue(issue) else vm.queueIssue(issue) })
             DropdownMenuItem(text = { Text(strings.getString(R.string.ui_open_details)) }, onClick = { menu = false; onIssue(issue.id) })

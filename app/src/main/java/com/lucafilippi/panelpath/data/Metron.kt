@@ -36,10 +36,11 @@ internal data class MetronIssue(
     val image: String?, @SerializedName("cover_date") val coverDate: String?,
     val desc: String?, val publisher: CatalogPublisher?,
     @SerializedName("gcd_id") val gcdId: Int?,
-    @SerializedName("cv_id") val comicVineId: Int?
+    @SerializedName("cv_id") val comicVineId: Int?,
+    val credits: List<com.google.gson.JsonObject>? = null
 ) {
     fun catalog() = CatalogIssue(id, series, number, issue, image, coverDate, desc, publisher,
-        CatalogLinks(id, gcdId.positiveId(), comicVineId.positiveId()))
+        CatalogLinks(id, gcdId.positiveId(), comicVineId.positiveId()), credits = credits.orEmpty().creatorCredits())
 }
 
 private interface MetronApi {

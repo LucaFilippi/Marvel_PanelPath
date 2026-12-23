@@ -5,7 +5,7 @@ import org.junit.Test
 import java.io.StringWriter
 
 class UniverseBackupTest {
-    private val marvel = SavedIssue(id = "marvel", title = "Legacy", rating = 4)
+    private val marvel = SavedIssue(id = "marvel", title = "Legacy", rating = 4, storyRating = 0, artworkRating = 2, coverRating = 5)
     private val dc = SavedIssue(id = "dc", title = "Legacy", publisher = "Vertigo")
     private val saga = Saga(id = "saga", name = "Mixed")
     private val dcEntry = SagaEntry(id = "dc-entry", sagaId = saga.id, type = SagaEntryType.ISSUE,

@@ -24,8 +24,9 @@ fun SavedIssue.withMetadata(dto: CatalogIssue) = copy(
     publicationDate = dto.coverDate ?: publicationDate,
     year = dto.coverDate?.take(4)?.toIntOrNull() ?: year,
     seriesStartYear = dto.series?.yearBegan ?: seriesStartYear,
-    coverVariant = dto.variant ?: coverVariant,
-    volume = dto.series?.volume ?: volume, image = image ?: dto.image,
+    coverVariant = coverVariant ?: dto.variant,
+    credits = mergeCredits(dto.credits, dto.variant),
+    volume = dto.series?.volume ?: volume, image = image ?: dto.image?.takeUnless { differentVariant(dto.variant) },
     description = description ?: dto.desc, publisher = dto.publisher?.name ?: dto.series?.publisher?.name ?: publisher
 )
 

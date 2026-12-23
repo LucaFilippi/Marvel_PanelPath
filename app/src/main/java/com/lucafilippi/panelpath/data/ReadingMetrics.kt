@@ -64,6 +64,18 @@ data class ReadingMetrics(
     fun countIn(range: ReadingWindow) = daily.filter { it.date in range }.sumOf { it.value }.toInt()
 }
 
+internal fun readingStreaks(dates: List<LocalDate>, today: LocalDate): List<ReadingStreak> {
+    val streaks = mutableListOf<ReadingStreak>()
+    dates.filter { it <= today }.distinct().sorted().forEach { date ->
+        val last = streaks.lastOrNull()
+        if (last != null && last.end.plusDays(1) == date) streaks[streaks.lastIndex] = last.copy(end = date)
+        else streaks += ReadingStreak(date, date)
+    }
+    return streaks
+}
+
+internal fun List<ReadingStreak>.current(today: LocalDate) = lastOrNull()?.takeIf { it.end == today || it.end == today.minusDays(1) }
+
 fun calculateReadingMetrics(allEvents: List<ReadingEvent>, window: ReadingWindow, today: LocalDate = LocalDate.now(), includeUnknown: Boolean = false): ReadingMetrics {
     require(!window.end.isAfter(today)) { "O período não pode incluir dias futuros." }
     val source = allEvents.distinctBy { it.id }
@@ -81,13 +93,8 @@ fun calculateReadingMetrics(allEvents: List<ReadingEvent>, window: ReadingWindow
         val from = (index - days + 1).coerceAtLeast(0)
         ReadingPoint(point.date, (prefix[index + 1] - prefix[from]) / (index - from + 1))
     }
-    val streaks = mutableListOf<ReadingStreak>()
-    daily.filter { it.value > 0 }.forEach { point ->
-        val last = streaks.lastOrNull()
-        if (last != null && last.end.plusDays(1) == point.date) streaks[streaks.lastIndex] = last.copy(end = point.date)
-        else streaks += ReadingStreak(point.date, point.date)
-    }
-    val current = streaks.lastOrNull()?.takeIf { it.end == today || it.end == today.minusDays(1) }
+    val streaks = readingStreaks(daily.filter { it.value > 0 }.map { it.date }, today)
+    val current = streaks.current(today)
     val weekday = DayOfWeek.values().associateWith { day -> daily.filter { it.date.dayOfWeek == day }.let { rows -> if (rows.isEmpty()) 0.0 else rows.sumOf { it.value } / rows.size } }
     val hours = included.filter { it.date() != null }.mapNotNull { event -> event.readTime?.let { runCatching { LocalTime.parse(it).hour }.getOrNull() } }.groupingBy { it }.eachCount().toSortedMap()
     val knownCount = daily.sumOf { it.value }

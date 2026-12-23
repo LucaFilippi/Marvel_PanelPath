@@ -19,7 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
@@ -38,7 +38,7 @@ import java.util.UUID
         shape = PanelShape.card,
         border = BorderStroke(1.dp, PanelPalette.border)
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             content()
         }
@@ -51,8 +51,9 @@ import java.util.UUID
     detail: String? = null
 ) {
     EditorialPanel {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = PanelPalette.accent)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = PanelPalette.accent)
             Text(value, style = MaterialTheme.typography.displaySmall, color = PanelPalette.ink)
             detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
         }
@@ -60,24 +61,32 @@ import java.util.UUID
 }
 
 @Composable internal fun AnalyticsMetrics(values: List<Pair<String, String>>) {
-    val columns = if (LocalDensity.current.fontScale >= 1.6f) 1 else 2
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val fontScale = LocalDensity.current.fontScale
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
+    val columns = if (fontScale >= 1.5f || (narrow && fontScale >= 1.25f)) 1 else 2
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         values.chunked(columns).forEach { row ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { (name, value) ->
                     Card(
                         Modifier.weight(1f).fillMaxHeight(),
-                        colors = CardDefaults.cardColors(containerColor = PanelPalette.raised),
+                        shape = PanelShape.card,
+                        colors = CardDefaults.cardColors(containerColor = PanelPalette.surface),
                         border = BorderStroke(1.dp, PanelPalette.border)
                     ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.SpaceBetween) {
                             Text(name, style = MaterialTheme.typography.labelMedium, color = PanelPalette.muted)
-                            Text(value, color = PanelPalette.ink,
-                                style = if (value.any(Char::isDigit)) metricType else MaterialTheme.typography.titleMedium)
+                            val style = when {
+                                !value.any(Char::isDigit) -> MaterialTheme.typography.titleMedium
+                                value.length > 9 -> MaterialTheme.typography.titleLarge
+                                value.length > 5 || narrow || fontScale > 1.15f -> compactMetricType
+                                else -> metricType
+                            }
+                            Text(value, Modifier.padding(top = 4.dp), color = PanelPalette.ink, style = style)
                         }
                     }
                 }
-                if (row.size < columns) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -85,9 +94,10 @@ import java.util.UUID
 
 @Composable internal fun AnalyticsBar(label: String, value: String, fraction: Float, tint: Color = PanelPalette.brand) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = PanelPalette.muted)
-            Text(value, style = MaterialTheme.typography.labelLarge)
+            Text(value, style = MaterialTheme.typography.titleSmall)
         }
         PanelProgress(fraction, Modifier.fillMaxWidth(), tint)
     }
@@ -100,7 +110,12 @@ import java.util.UUID
         }
         DropdownMenu(expanded, { expanded = false }, modifier = Modifier.heightIn(max = 320.dp),
             containerColor = PanelPalette.raised) {
-            options.forEach { option -> DropdownMenuItem(text = { Text(name(option)) }, onClick = { expanded = false; onSelect(option) }) }
+            options.forEach { option ->
+                DropdownMenuItem(text = {
+                    Text(name(option), color = if (option == selected) PanelPalette.accent else PanelPalette.ink,
+                        fontWeight = if (option == selected) FontWeight.SemiBold else FontWeight.Normal)
+                }, onClick = { expanded = false; onSelect(option) })
+            }
         }
     }
 }
@@ -127,14 +142,14 @@ import java.util.UUID
                     Column(Modifier.width(pointWidth).clickable { onSelect(point) }
                         .semantics { contentDescription = strings.getString(R.string.ui_readings_view_details, point.date.displayDate(strings), point.value.display(strings)) },
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(point.value.display(strings), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(vertical = 7.dp))
+                        Text(point.value.display(strings), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 8.dp))
                         ChartMark(
                             fraction = (point.value / max).toFloat(),
                             previous = if (line) points.getOrNull(index - 1)?.let { (it.value / max).toFloat() } else null,
                             next = if (line) points.getOrNull(index + 1)?.let { (it.value / max).toFloat() } else null,
                             line = line
                         )
-                        Text(point.date.displayDate(strings), style = MaterialTheme.typography.labelSmall, color = PanelPalette.muted,
+                        Text(point.date.displayDate(strings), style = MaterialTheme.typography.labelMedium, color = PanelPalette.muted,
                             modifier = Modifier.padding(horizontal = 3.dp, vertical = 8.dp))
                     }
                 }
@@ -158,17 +173,19 @@ import java.util.UUID
         fun y(value: Float) = bottom - value.coerceIn(0f, 1f) * plotHeight
         for (tick in 0..4) {
             val gridY = y(tick / 4f)
-            drawLine(palette.border, Offset(0f, gridY), Offset(size.width, gridY), 1.dp.toPx())
+            drawLine(if (tick == 0) palette.track else palette.border, Offset(0f, gridY),
+                Offset(size.width, gridY), if (tick == 0) 1.dp.toPx() else .5.dp.toPx())
         }
         val center = Offset(size.width / 2, y(fraction))
         if (line) {
             previous?.let { drawLine(tint, Offset(0f, (y(it) + center.y) / 2), center, 2.dp.toPx(), StrokeCap.Round) }
             next?.let { drawLine(tint, center, Offset(size.width, (y(it) + center.y) / 2), 2.dp.toPx(), StrokeCap.Round) }
-            drawCircle(palette.ink, 3.dp.toPx(), center)
+            drawCircle(tint, 4.dp.toPx(), center)
+            drawCircle(palette.background, 2.dp.toPx(), center)
         } else if (center.y < bottom) {
             val barWidth = minOf(26.dp.toPx(), size.width / 2)
             drawRoundRect(
-                brush = Brush.verticalGradient(listOf(tint, tint.copy(alpha = .38f)), center.y, bottom),
+                color = tint,
                 topLeft = Offset(center.x - barWidth / 2, center.y),
                 size = Size(barWidth, bottom - center.y),
                 cornerRadius = CornerRadius(4.dp.toPx())
@@ -193,7 +210,7 @@ import java.util.UUID
         (date != LocalDate.now() || time == null || !time.isAfter(LocalTime.now()))
     AlertDialog(onDismissRequest = { if (!submitting) onDismiss() }, title = { Text(if (editing == null) strings.getString(R.string.ui_log_reading) else strings.getString(R.string.ui_edit_reading)) },
         text = { Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (editing != null) Text(issues.find { it.id == editing.issueId }?.title ?: strings.getString(R.string.ui_comic))
+            if (editing != null) Text(issues.find { it.id == editing.issueId.localReadingId() }?.title ?: strings.getString(R.string.ui_comic))
             else if (fixedIssue != null) Text(fixedIssue.title)
             else {
                 OutlinedTextField(query, { query = it }, label = { Text(strings.getString(R.string.ui_search_local_comics)) }, singleLine = true)
@@ -226,17 +243,18 @@ import java.util.UUID
     val strings = LocalContext.current.resources
     var editing by remember { mutableStateOf<ReadingEvent?>(null) }
     var deleting by remember { mutableStateOf<ReadingEvent?>(null) }
-    editing?.let { event -> ReadingEventEditor(vm, issues.values.toList(), events, editing = event, onDismiss = { editing = null }) }
+    editing?.let { event -> ReadingEventEditor(vm, listOfNotNull(issues[event.issueId]), events, editing = event, onDismiss = { editing = null }) }
     deleting?.let { event -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text(strings.getString(R.string.ui_delete_reading_entry)) },
         text = { Text(strings.getString(R.string.ui_reading_statistics_and_progress_will_be_recalculated_the_com)) },
         confirmButton = { TextButton(onClick = { vm.deleteReading(event.id); deleting = null }) { Text(strings.getString(R.string.ui_delete), color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { deleting = null }) { Text(strings.getString(R.string.ui_cancel)) } }) }
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(events, key = { it.id }) { event ->
+            val home = event.id.readingUniverse()
             val issue = issues[event.issueId]
             Column {
                 if (issue != null) IssueCard(issue.title, issue.series, issue.number, issue.image,
-                    "${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} Â· ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}") { onIssue(issue.id) }
+                    "${home.label} · ${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} · ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}") { if (home == vm.universe) onIssue(issue.id) else editing = event }
                 FlowRow {
                     TextButton(onClick = { editing = event }) { Text(if (event.readDate == null) strings.getString(R.string.ui_add_date) else strings.getString(R.string.ui_edit_date)) }
                     TextButton(onClick = { deleting = event }) { Text(strings.getString(R.string.ui_delete_entry)) }

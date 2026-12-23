@@ -22,7 +22,9 @@ class BackupDatabaseTest {
 
     @Test fun restoresAllEntitiesAndAnalyticsIntoCleanDatabaseAndMergesWithoutDuplicates() = runBlocking {
         withDatabase { source -> withDatabase { target ->
-            val issue = SavedIssue(id = "canonical", metronId = 8, metronSeriesId = 9, title = "Edição", rating = 0)
+            val issue = SavedIssue(id = "canonical", metronId = 8, metronSeriesId = 9, title = "Edição", rating = 0,
+                storyRating = 1, artworkRating = 2, coverRating = 5, coverVariant = "A", image = "cover-A",
+                credits = listOf(CreatorCredit("Author", "Cover Artist")))
             val series = SavedSeries(id = "series", metronId = 9, title = "Série", favorite = true, volume = 4)
             val saga = Saga(id = "saga", name = "Saga", cover = "custom")
             val entry = SagaEntry(id = "entry", sagaId = saga.id, type = SagaEntryType.SERIES, seriesId = series.id, position = 0)
@@ -49,7 +51,7 @@ class BackupDatabaseTest {
             assertEquals(1, targetRepo.snapshot().tracked.size)
 
             withDatabase { existing ->
-                existing.backup().putIssues(listOf(issue.copy(id = "local-issue", title = "Local title")))
+                existing.backup().putIssues(listOf(issue.copy(id = "local-issue", title = "Local title", coverRating = null, storyRating = 3)))
                 existing.backup().putSeries(listOf(series.copy(id = "local-series", favorite = false)))
                 val repo = BackupRepository(existing, "0.5.1")
                 repeat(2) { repo.import(parsed, false) }
@@ -64,6 +66,8 @@ class BackupDatabaseTest {
                 assertEquals(1, metrics.unique)
                 assertEquals(1, sagaProgress(merged.entries, merged.tracked, merged.issues).completed)
                 assertEquals(0, merged.issues.single().rating)
+                assertEquals(5, merged.issues.single().coverRating)
+                assertEquals(3, merged.issues.single().storyRating)
             }
         } }
     }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.lucafilippi.panelpath.data.*
 import java.time.*
@@ -59,16 +60,16 @@ import java.time.temporal.ChronoUnit
         AnalyticsChoice(strings.getString(R.string.ui_rankings), mode, modes.indices.toList(),
             { strings.getString(modes[it]) }) { mode = it }
         val rows: List<Pair<String, Int>> = when (mode) {
-            0 -> data.events.groupBy { event -> issues[event.issueId]?.let(::seriesIdentity) ?: event.issueId }.values.map { group ->
+            0 -> data.events.filter { it.issueId in issues }.groupBy { event -> issues[event.issueId]?.let(::seriesIdentity) ?: event.issueId }.values.map { group ->
                 val issue = issues[group.first().issueId]
                 "${issue?.series?.ifBlank { issue.title } ?: strings.getString(R.string.ui_series_74f19)}${series.find { it.metronId == issue?.metronSeriesId }?.year?.let { " ($it)" }.orEmpty()}" to group.size
             }
             5 -> {
                 val firstDates = all.filter { !it.reread }.groupBy { it.issueId }.mapValues { (_, events) -> events.mapNotNull { it.date() }.minOrNull() }
                 series.mapNotNull { parent ->
-                    val known = issues.values.filter { it.metronSeriesId == parent.metronId }
-                    if (parent.issueCount == null || parent.issueCount <= 0 || known.size != parent.issueCount || known.any { firstDates[it.id] == null }) null
-                    else known.mapNotNull { firstDates[it.id] }.maxOrNull()?.takeIf { it in data.window }?.let { date -> "${parent.title} · ${date.displayDate(strings)}" to 1 }
+                    val known = issues.filterValues { it.metronSeriesId == parent.metronId }.keys
+                    if (parent.issueCount == null || parent.issueCount <= 0 || known.size != parent.issueCount || known.any { firstDates[it] == null }) null
+                    else known.mapNotNull { firstDates[it] }.maxOrNull()?.takeIf { it in data.window }?.let { date -> "${parent.title} · ${date.displayDate(strings)}" to 1 }
                 }
             }
             else -> (when (mode) { 1 -> data.daily; 2 -> data.weekly; 3 -> data.monthly; else -> data.yearly }).filter { it.value > 0 }.map { it.date.displayDate(strings) to it.value.toInt() }
@@ -86,11 +87,11 @@ import java.time.temporal.ChronoUnit
     }
 }
 
-@Composable internal fun ReadingGoalsPanel(vm: PanelViewModel, goals: List<ReadingGoal>, data: ReadingMetrics, today: LocalDate) {
+@Composable internal fun ReadingGoalsPanel(vm: PanelViewModel, goals: List<ReadingGoal>, events: List<ReadingEvent>, today: LocalDate) {
     val strings = LocalContext.current.resources
     var editing by remember { mutableStateOf<ReadingGoal?>(null) }
     var creating by remember { mutableStateOf(false) }
-    val pace = readingPace(data.events, data.window, 30, today)
+    val pace = readingPace(events, ReadingWindow(today.minusDays(29), today), 30, today)
     if (creating || editing != null) {
         val initial = editing
         var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
@@ -116,7 +117,7 @@ import java.time.temporal.ChronoUnit
         Button(onClick = { creating = true }) { Text(strings.getString(R.string.ui_new_goal_4e0eb)) }
         if (goals.isEmpty()) Text(strings.getString(R.string.ui_set_a_goal_to_track_your_progress))
         goals.forEach { goal ->
-            val progress = goalProgress(goal, data.events, today, pace)
+            val progress = goalProgress(goal, events, today, pace)
             AnalyticsCard("${goal.name} · ${goalPeriodLabel(goal.period, strings)}${if (!goal.enabled) strings.getString(R.string.ui_disabled) else ""}") {
                 if (goal.enabled) {
                     Text("${progress.percent.display(strings)}%", style = metricType,
@@ -184,4 +185,30 @@ import java.time.temporal.ChronoUnit
             Text(strings.getString(R.string.ui_dates_assume_you_dedicate_all_your_reading_time_to_the_selec), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+@Composable internal fun GoalConflictDialog(vm: PanelViewModel, state: GlobalGoals) {
+    val strings = LocalContext.current.resources
+    val options = state.choices.filter { it.goal.period in state.conflicts }
+    var keep by remember(state) { mutableStateOf(options.toSet()) }
+    AlertDialog(onDismissRequest = {}, title = { Text(strings.getString(R.string.global_reading)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(strings.getString(R.string.choose_global_goals))
+                options.forEach { option ->
+                    val goal = option.goal
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(option in keep, { keep = if (it) keep + option else keep - option })
+                        Text("${option.home.label} · ${goal.name} · ${goalPeriodLabel(goal.period, strings)} · ${goal.target}" +
+                            (goal.deadline?.let { " · $it" } ?: "") +
+                            if (goal.enabled) "" else strings.getString(R.string.ui_disabled))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = keep.isNotEmpty(), onClick = { vm.chooseGoals(state, keep) }) {
+                Text(strings.getString(R.string.ui_save))
+            }
+        })
 }

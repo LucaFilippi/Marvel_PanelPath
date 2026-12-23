@@ -40,6 +40,8 @@ data class ReadingUndoEntry(val before: SavedIssue, val after: SavedIssue,
 @Dao interface ReadingDao {
     @Query("SELECT id FROM issues WHERE status = 'READING' AND inLibrary = 1 ORDER BY modifiedAt DESC, id LIMIT 1")
     suspend fun ongoingReading(): String?
+    @Query("SELECT * FROM issues WHERE id IN (SELECT issueId FROM reading_events)")
+    fun observeHistoryIssues(): Flow<List<SavedIssue>>
     @Query("SELECT * FROM reading_events ORDER BY readDate DESC, readTime DESC, createdAt DESC") fun observeEvents(): Flow<List<ReadingEvent>>
     @Query("SELECT * FROM reading_events WHERE issueId = :id ORDER BY createdAt") suspend fun forIssue(id: String): List<ReadingEvent>
     @Query("SELECT * FROM reading_events WHERE id = :id") suspend fun event(id: String): ReadingEvent?

@@ -4,7 +4,6 @@
     <string name="ui_1_weekly_and_monthly_averages_use_the_daily_average_7_and_30">¹ As médias semanal e mensal usam a média diária × 7 e × 30,44. Os recordes seguem o filtro e podem incluir semanas ou meses parciais.</string>
     <string name="ui_30_day_moving_average">Média móvel de 30 dias</string>
     <string name="ui_5_from_issues">%1$d: %2$s de 5 em %3$d edições</string>
-    <string name="ui_5_stars">%1$d de 5 estrelas</string>
     <string name="ui_7_day_moving_average">Média móvel de 7 dias</string>
     <string name="ui_a_end_yyyy_mm_dd">A: fim AAAA-MM-DD</string>
     <string name="ui_a_start_yyyy_mm_dd">A: início AAAA-MM-DD</string>
@@ -113,7 +112,7 @@
     <string name="ui_daily">Diária</string>
     <string name="ui_daily_average">Média diária</string>
     <string name="ui_daily_record">Recorde diário</string>
-    <string name="ui_daily_weekly_monthly_and_yearly_goals_reset_each_period_life">Metas diárias, semanais, mensais e anuais se renovam a cada período. As metas históricas usam todas as leituras do filtro. As projeções usam o ritmo observado de 30 dias.</string>
+    <string name="ui_daily_weekly_monthly_and_yearly_goals_reset_each_period_life">Metas diárias, semanais, mensais e anuais se renovam a cada período. As metas históricas usam todas as leituras. As projeções usam o ritmo observado de 30 dias.</string>
     <string name="ui_dark">Escura</string>
     <string name="ui_dashboard">Painel</string>
     <string name="ui_data_backup">Dados e backup</string>
@@ -179,11 +178,10 @@
     <string name="ui_forecasts_are_estimates_the_observed_pace_includes_rereads_a">As projeções são estimativas. O ritmo observado inclui releituras, e as edições pendentes podem levar mais tempo.</string>
     <string name="ui_friday">Sexta</string>
     <string name="ui_from">Da edição nº</string>
-    <string name="ui_goal_progress_follows_all_selected_global_filters">O progresso das metas segue todos os filtros globais selecionados.</string>
+    <string name="ui_goal_progress_follows_all_selected_global_filters">As metas incluem todas as leituras de Marvel e DC, independentemente dos filtros.</string>
     <string name="ui_goals">Metas</string>
     <string name="ui_habits">Hábitos</string>
     <string name="ui_hide">Ocultar</string>
-    <string name="ui_highest">Maiores notas</string>
     <string name="ui_highest_rated">Mais bem avaliadas</string>
     <string name="ui_import">Importar</string>
     <string name="ui_import_backup">Importar backup</string>
@@ -229,8 +227,7 @@
     <string name="ui_log_reading">Registrar leitura</string>
     <string name="ui_log_reading_or_rereading">Registrar leitura ou releitura</string>
     <string name="ui_log_recent_readings_or_enter_a_pace_to_run_a_simulation">Registre leituras recentes ou informe um ritmo para simular.</string>
-    <string name="ui_longest_in_this_filter_days">Maior no filtro: %1$d dias</string>
-    <string name="ui_lowest">Menores notas</string>
+    <string name="ui_longest_in_this_filter_days">Maior sequência: %1$d dias</string>
     <string name="ui_lowest_rated">Menos bem avaliadas</string>
     <string name="ui_made_for_comic_readers">Feito para quem lê quadrinhos.</string>
     <string name="ui_maintenance">Manutenção</string>
@@ -284,7 +281,6 @@
     <string name="ui_next_year">Próximo ano ›</string>
     <string name="ui_no_activity_to_compare_reading_habits">Sem atividade para comparar hábitos.</string>
     <string name="ui_no_comics_with_this_status">Nenhum quadrinho com este status.</string>
-    <string name="ui_no_completed_issues_waiting_for_a_rating">Nenhuma edição concluída aguarda avaliação.</string>
     <string name="ui_no_connection_to_metron_check_your_internet_access">Sem conexão com o Metron. Verifique o acesso à internet.</string>
     <string name="ui_no_data_for_this_period">Sem dados neste período.</string>
     <string name="ui_no_deadline">Sem prazo definido</string>
@@ -302,7 +298,6 @@
     <string name="ui_no_percentage_baseline_b_0">sem base percentual (B = 0)</string>
     <string name="ui_no_prior_baseline">sem base anterior</string>
     <string name="ui_no_prior_baseline_22336">Sem base anterior</string>
-    <string name="ui_no_rated_issues_yet">Nenhuma edição avaliada ainda.</string>
     <string name="ui_no_reading_times_for_this_filter">Horários indisponíveis neste filtro.</string>
     <string name="ui_no_series_have_three_rated_issues_yet">Nenhuma série tem três edições avaliadas ainda.</string>
     <string name="ui_no_series_match_this_filter">Nenhuma série corresponde a este filtro.</string>
@@ -313,7 +308,6 @@
     <string name="ui_not_connected">○ Sem conexão</string>
     <string name="ui_not_enough_reading_activity_to_estimate">ritmo insuficiente para estimar</string>
     <string name="ui_not_rated">Sem avaliação</string>
-    <string name="ui_not_rated_4d592">Sem avaliação</string>
     <string name="ui_not_started">Não iniciada</string>
     <string name="ui_numeric_issue_range">Intervalo de edições por número</string>
     <string name="ui_of_issues">%1$d de %2$d edições</string>
@@ -341,7 +335,7 @@
     <string name="ui_panelpath_backup">Backup do PanelPath</string>
     <string name="ui_panelpath_currently_uses_the_dark_theme_shown_here">O PanelPath está usando o tema escuro exibido aqui.</string>
     <string name="ui_panelpath_uses_the_metron_comic_book_database_to_retrieve_co">O PanelPath consulta o Metron Comic Book Database para obter informações sobre os quadrinhos. Para ativar a busca on-line, crie uma conta gratuita no Metron e gere seu token pessoal de API.</string>
-    <string name="ui_panelpath_will_save_a_local_safety_copy_before_replacing_the">O PanelPath salvará uma cópia de segurança local antes de substituir a biblioteca, o histórico, as sagas e as preferências.\n\n%1$s</string>
+    <string name="ui_panelpath_will_save_a_local_safety_copy_before_replacing_the">O PanelPath salvará uma cópia de segurança local antes de substituir a biblioteca, o histórico, as sagas, as preferências e as metas globais incluídas na restauração.\n\n%1$s</string>
     <string name="ui_paste_a_metron_token_first">Cole um token do Metron primeiro.</string>
     <string name="ui_period">Período</string>
     <string name="ui_personal_metron_api_token">Token pessoal da API do Metron</string>
@@ -394,7 +388,6 @@
     <string name="ui_readings_day">%1$s leituras/dia</string>
     <string name="ui_readings_distinct_comics">%1$d leituras · %2$d quadrinhos únicos</string>
     <string name="ui_readings_view_details">%1$s: %2$s leituras. Ver detalhes</string>
-    <string name="ui_recent">Recentes</string>
     <string name="ui_recently_read">Lidos recentemente</string>
     <string name="ui_recover_missing_series_and_issue_titles">Recupere títulos ausentes de edições e séries</string>
     <string name="ui_reference_period">Período de referência</string>
@@ -451,7 +444,6 @@
     <string name="ui_searching">Buscando…</string>
     <string name="ui_select">Selecionar</string>
     <string name="ui_select_at_least_one_issue">Selecione pelo menos uma edição.</string>
-    <string name="ui_select_issue">Selecionar edição</string>
     <string name="ui_select_specific_issues">Selecionar edições específicas</string>
     <string name="ui_selected">%1$d selecionados</string>
     <string name="ui_series">Séries</string>
@@ -480,7 +472,7 @@
     <string name="ui_start_your_journey">Comece sua jornada</string>
     <string name="ui_start_your_saga">Comece sua saga</string>
     <string name="ui_started">Início em %1$d</string>
-    <string name="ui_streaks_follow_the_global_filter_choose_all_time_to_see_your">As sequências seguem o filtro global. Selecione Todo o período para ver seus recordes históricos.</string>
+    <string name="ui_streaks_follow_the_global_filter_choose_all_time_to_see_your">As sequências usam todo o histórico de Marvel e DC.</string>
     <string name="ui_sunday">Domingo</string>
     <string name="ui_test_connection">Testar conexão</string>
     <string name="ui_test_connection_580f6">Testar conexão</string>
@@ -534,4 +526,10 @@
     <string name="ui_your_stories_your_scores">Suas histórias, suas notas.</string>
     <string name="ui_your_token_is_stored_securely_on_this_device">Seu token é guardado com segurança neste dispositivo.</string>
     <string name="ui_yyyy_mm_dd">AAAA-MM-DD</string>
+    <string name="global_reading">Leitura global · Marvel + DC</string>
+    <string name="choose_global_goals">Selecione as metas que deseja manter para as duas editoras. As metas desmarcadas serão removidas.</string>
+    <string name="series_go_next_unread">Ir para a próxima não lida</string>
+    <string name="series_last_read">Última edição lida</string>
+    <string name="series_next_unread">Próxima edição não lida</string>
+    <string name="series_completed">Série concluída!</string>
 </resources>

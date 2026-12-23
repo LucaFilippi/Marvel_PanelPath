@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.7.1-beta — Visual Polish Update
+
+- Refined typography, contrast, spacing and cover framing in both themes. The dashboard aligns metric values, improves chart labels and adapts to larger text. Navigation, features and the database stay unchanged.
+- Ajustamos a tipografia, o contraste, os espaçamentos e o enquadramento das capas nos dois temas. O painel alinha os valores dos indicadores, facilita a leitura das legendas e se adapta a fontes maiores. A navegação, as funções e o banco de dados continuam iguais.
+
+## 2.7.0-beta — Custom Library Folders
+
+- Organize Marvel and DC series and issues in multiple shared folders. The library remembers All or Folders and supports alphabetical browsing, cover previews, folder filters and bulk edits.
+- Unorganized updates automatically. Series and individual issues have separate memberships. Folder edits leave reading progress, next unread, sagas, ratings and statistics unchanged.
+- Room 8 → 9 adds folders, membership links and a view preference in place. JSON v4 preserves folder names, IDs, timestamps and memberships. Older backups remain supported.
+- Organize séries e edições da Marvel e da DC em várias pastas compartilhadas. A biblioteca lembra a escolha entre Todas e Pastas e oferece ordem alfabética, prévias de capas, filtros e edição em lote.
+- Sem pasta se atualiza automaticamente. Séries e edições avulsas têm vínculos independentes. As pastas preservam o progresso, a próxima edição não lida, as sagas, as notas e as estatísticas.
+- A migração do Room 8 para 9 adiciona pastas, vínculos e a preferência de visualização. O JSON v4 mantém nomes, identificadores, datas e vínculos das pastas, com suporte a backups antigos.
+
+## 2.6.0-beta — Detailed Ratings
+
+- **Overall, Story, Interior Art and Cover Art** each have an optional 0–5 score. The issue thumbnail shows the cover being rated. Clear one score without changing the other three or your reading history.
+- Compare series and issues by category. PanelPath Wrapped shows cover rankings, publisher averages and cover versus interior comparisons for a reading year or all time.
+- Room 7 → 8 preserves existing Overall scores and adds nullable detail scores in one migration. JSON imports and merges retain cover references and explicit artist roles. Reading and statistics CSVs include all four categories.
+- **Geral, Roteiro, Arte interna e Capa** têm notas opcionais e independentes de 0 a 5. A miniatura mostra a capa avaliada. Apagar uma nota preserva as demais e o histórico de leitura.
+- Compare séries e edições por categoria. O PanelPath Wrapped reúne as melhores capas, médias por editora e diferenças entre capa e arte interna por ano de leitura ou em todo o período.
+- A migração preserva as notas antigas em Geral. Os backups JSON mantêm as referências de capa e os créditos disponíveis. Os dois arquivos CSV incluem as quatro categorias.
+
+## 2.5.0-beta — Go to Next Unread
+
+- **Go to Next Unread** keeps your last read, next unread and progress at the top of the series. Tap the button to scroll to the highlighted issue. It stays closed and unread.
+- **Ir para a próxima não lida** mantém a última leitura, a próxima edição e o progresso no topo da série. Toque no botão para rolar até a edição destacada. Ela permanece fechada e não lida.
+
+## 2.4.0-beta — Global Reading
+
+- Reading history, streaks, goals and reminders now count Marvel and DC together. Libraries, sagas and ratings stay separate.
+- If goals for the same period differ, choose which to keep. New single-universe JSON backups also include shared goals. Restoring one replaces those goals for both publishers.
+- The statistics CSV combines reading activity while keeping series and ratings specific to the selected universe.
+
+- Histórico, sequências, metas e lembretes agora somam as leituras da Marvel e da DC. Bibliotecas, sagas e avaliações continuam separadas.
+- Se as metas do mesmo período forem diferentes, escolha quais manter. Os novos backups JSON de uma única editora também incluem as metas compartilhadas. Restaurar um desses arquivos substitui as metas das duas editoras.
+- O CSV de estatísticas reúne a atividade das duas editoras e mantém as séries e avaliações do universo selecionado.
+
 ## 2.3.1-beta — Universe Selection Polish
 
 - Refined the universe picker with local Marvel and DC vector marks, clearer typography, responsive cards, and subtle touch feedback.

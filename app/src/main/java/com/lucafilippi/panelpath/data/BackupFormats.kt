@@ -14,7 +14,8 @@ internal fun writeUniverseBackup(data: UniverseBackup, output: Writer) = backupJ
 
 internal fun readUniverseBackup(input: InputStream): UniverseBackup {
     val root = readBackupRoot(input)
-    if (root.get("schemaVersion")?.asString != "3") {
+    val version = root.get("schemaVersion")?.asString
+    if (version != "3" && version != "4") {
         val legacy = parseRows(root)
         return UniverseBackup(appVersion = legacy.appVersion, exportedAt = legacy.exportedAt,
             preferences = legacy.preferences, universes = legacy.partitionLegacy(includeEmptyDc = false))
@@ -22,6 +23,26 @@ internal fun readUniverseBackup(input: InputStream): UniverseBackup {
     val partitions = root.getAsJsonObject("universes")
     val shared = root.getAsJsonObject("preferences")
     val data = UniverseBackup(
+        schemaVersion = version.toInt(),
+        folders = if (version == "4") {
+            val block = root.getAsJsonObject("folders")
+            val folders = block.getAsJsonArray("folders").map { element ->
+                val row = element.asJsonObject
+                val name = requireNotNull(row.text("name")).trim()
+                LibraryFolder(id = requireNotNull(row.text("id")), name = name,
+                    createdAt = row.get("createdAt").asLong, updatedAt = row.get("updatedAt").asLong)
+            }
+            val members = block.getAsJsonArray("members").mapNotNull { element ->
+                val row = element.asJsonObject
+                val target = row.obj("target") ?: return@mapNotNull null
+                val home = Universe.entries.find { it.name == target.text("universe") } ?: return@mapNotNull null
+                val kind = FolderKind.entries.find { it.name == target.text("kind") } ?: return@mapNotNull null
+                FolderMember(row.text("folderId") ?: return@mapNotNull null,
+                    FolderTarget(home, kind, target.text("itemId") ?: return@mapNotNull null))
+            }
+            FolderBackup(folders, members.distinct())
+        } else null,
+        globalGoals = root.get("globalGoals")?.asBoolean ?: false,
         format = root.get("format").asString,
         appVersion = root.get("appVersion").asString,
         exportedAt = root.get("exportedAt").asString,
@@ -119,7 +140,8 @@ internal fun validateBackup(data: PanelBackup) {
     unique(data.events.map { it.requestId }, "reading request IDs")
     unique(data.goals.map { it.id }, "goal IDs")
     require(data.issues.all { row -> row.source in SourceType.entries && row.status in ReadingStatus.entries &&
-        (row.rating == null || row.rating in 0..5) && (!row.queued || row.status != ReadingStatus.COMPLETED) }) { "Invalid issue data." }
+        RatingCategory.entries.all { category -> row.score(category)?.let { it in 0..5 } != false } &&
+        row.credits.orEmpty().all { !it.name.isNullOrBlank() && !it.role.isNullOrBlank() } && (!row.queued || row.status != ReadingStatus.COMPLETED) }) { "Invalid issue data." }
     require(data.entries.all {
         it.sagaId in sagaIds && it.id in entryIds && it.position >= 0 && when (it.type) {
             SagaEntryType.ISSUE -> it.issueId in issueIds && it.seriesId == null
@@ -155,7 +177,8 @@ private fun Writer.csv(vararg fields: Any?) {
 }
 
 fun writeReadingCsv(data: PanelBackup, output: Writer) = with(output) {
-    csv("title", "series", "volume", "issue", "publication_date", "status", "reading_date", "reading_time", "rating", "favorite", "api_id", "reread", "publication_year", "provider", "panelpath_id", "metron_id", "gcd_id", "comic_vine_id")
+    csv("title", "series", "volume", "issue", "publication_date", "status", "reading_date", "reading_time", "rating", "favorite", "api_id", "reread", "publication_year", "provider", "panelpath_id", "metron_id", "gcd_id", "comic_vine_id",
+        "story_rating", "artwork_rating", "cover_rating", "cover_variant")
     val events = data.events.groupBy { it.issueId }
     val parents = data.series.associateBy { it.metronId }
     data.issues.forEach { issue ->
@@ -165,20 +188,21 @@ fun writeReadingCsv(data: PanelBackup, output: Writer) = with(output) {
             csv(issue.title.validTitle(), parent?.title.validTitle() ?: issue.series.validTitle(), issue.volume ?: parent?.volume,
                 issue.number, issue.publicationDate, issue.status.name, event?.readDate ?: event?.readMonth, event?.readTime,
                 issue.rating, parent?.favorite, issue.metronId?.let { ComicProvider.fromKey(it)?.externalId(it) },
-                event?.reread, issue.year, issue.source.name, issue.id, links.metron, links.gcd, links.comicVine)
+                event?.reread, issue.year, issue.source.name, issue.id, links.metron, links.gcd, links.comicVine,
+                issue.storyRating, issue.artworkRating, issue.coverRating, issue.coverVariant)
         }
     }
 }
 
-fun writeStatisticsCsv(data: PanelBackup, output: Writer) = with(output) {
+fun writeStatisticsCsv(data: PanelBackup, output: Writer, events: List<ReadingEvent> = data.events) = with(output) {
     csv("metric", "period", "label", "count")
-    val dates = data.events.mapNotNull { it.date() }
+    val dates = events.mapNotNull { it.date() }
     fun counts(metric: String, labels: List<String>) {
         labels.groupingBy { it }.eachCount().toSortedMap().forEach { (period, count) -> csv(metric, period, null, count) }
     }
     counts("day", dates.map { it.toString() })
     counts("week_start_monday", dates.map { weekStart(it).toString() })
-    val months = data.events.mapNotNull { it.date()?.let(YearMonth::from)?.toString() ?: it.readMonth }
+    val months = events.mapNotNull { it.date()?.let(YearMonth::from)?.toString() ?: it.readMonth }
     counts("month", months)
     counts("year", months.map { it.substringBeforeLast('-') })
     counts("weekday", dates.map { it.dayOfWeek.name })
@@ -191,9 +215,18 @@ fun writeStatisticsCsv(data: PanelBackup, output: Writer) = with(output) {
             csv("completed_series", firstDates.maxOrNull()?.takeIf { firstDates.size == members.size }, series.title, 1)
         }
     }
-    val ratings = data.issues.mapNotNull { it.rating }.groupingBy { it }.eachCount()
-    (0..5).forEach { csv("rating_distribution", null, it, ratings[it] ?: 0) }
-    csv("unknown_reading_date", null, null, data.events.count { it.readDate == null && it.readMonth == null })
+    for (category in RatingCategory.entries) {
+        val ratings = data.issues.mapNotNull { it.score(category) }.groupingBy { it }.eachCount()
+        val prefix = if (category == RatingCategory.OVERALL) "" else category.name.lowercase() + "_"
+        (0..5).forEach { csv("${prefix}rating_distribution", null, it, ratings[it] ?: 0) }
+    }
+    val stats = ratingStatistics(data.issues, data.series, data.events)
+    stats.averages.forEach { (category, value) -> csv("average_rating", null, category.name, value) }
+    csv("rated_covers", null, null, stats.ratedCovers)
+    csv("five_star_covers", null, null, stats.fiveStarCovers)
+    csv("cover_minus_interior", null, null, stats.averageDifference)
+    stats.byPublisher.forEach { (publisher, average) -> csv("average_cover_rating", null, publisher, average) }
+    csv("unknown_reading_date", null, null, events.count { it.readDate == null && it.readMonth == null })
 }
 
 private fun CatalogLinks.valid() = (metron == null || metron > 0) &&
