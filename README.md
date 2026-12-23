@@ -6,7 +6,7 @@
 
 PanelPath is a free, open-source Android app by MOSAIK for keeping track of the comics you read. Pick Marvel or DC, find a series, and save the issues you want to read next. Each universe has its own library, sagas and ratings. Reading history, streaks and goals include both publishers. If existing goals differ for the same period, select which ones to keep.
 
-[Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.7.1-beta) · [What's new in 2.7.1](release%20notes/RELEASE_NOTES_2.7.1-beta.md) · [Changelog](CHANGELOG.md)
+[Download the Android beta](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.8.1-beta) · [What's new in 2.8.1](release%20notes/RELEASE_NOTES_2.8.1-beta.md) · [Changelog](CHANGELOG.md)
 
 ## From discovery to your shelf
 
@@ -24,6 +24,8 @@ Search by series title or issue number, such as `Amazing Spider-Man #1`. Save a 
 
 - **Custom Library Folders.** Open **Library → Folders → + New Folder** to organize Marvel and DC together. Use **Add content** to select series and issues, or long-press a library card to choose several folders. A dash means only some selected items belong to that folder. Leave the checkbox untouched to keep those memberships.
 - **Unorganized** shows series without a folder and saved issues whose parent series and issue both lack a folder. Each series is one direct entry. Add an issue separately to highlight it, even in the same folder. Removing an entry or deleting a folder leaves your comics and progress intact.
+- **Library shortcuts.** Tap the magnifying glass to search titles and issue numbers. The three-dot menu next to the filters opens history, the queue and multi-select. Use **+** to add an issue manually.
+- **Physical collection.** Tap **In collection** on an issue or use the book icon on its card. In **My Library**, open **Filters and sorting**, choose **Physical collection** and tap **Apply** to see the copies you own and the total for the current universe. Reading progress stays independent.
 - **Sagas.** Put series and individual issues in reading order. If an issue appears in two sagas, marking it read updates both. **Continue Reading** opens the next unfinished issue.
 - **Detailed Ratings.** Give **Overall**, **Story**, **Interior Art** and **Cover Art** separate scores from 0 to 5. Tap **×** to clear just one. Zero counts as a score. Leave any row blank, even Overall. Your old ratings stay under Overall.
 - **PanelPath Wrapped.** Open **Dashboard → Collection** to see your top covers and series, five-star count and averages by publisher. Choose a reading year or all time. Each issue counts once per year, using its current scores. All time also includes covers you rated before reading. The cover minus interior average uses only issues with both scores. A five-star score paired with a lower one earns a spot in the comparison shelves.
@@ -33,7 +35,7 @@ Search by series title or issue number, such as `Amazing Spider-Man #1`. Save a 
 
 ## Get started on Android
 
-1. Open the [v2.7.1-beta release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.7.1-beta), download the signed APK under **Assets**, and open it on Android 8.0 or newer. To keep your collection when upgrading, install over your previous official beta.
+1. Open the [v2.8.1-beta release](https://github.com/LucaFilippi/Marvel_PanelPath/releases/tag/v2.8.1-beta), download the signed APK under **Assets**, and open it on Android 8.0 or newer. To keep your collection when upgrading, install over your previous official beta.
 2. Choose English or Brazilian Portuguese, then select a universe. Choose guest access to try catalog search or start your library with a manual entry.
 3. Switch universes in **Settings**. To check for another official build, open **Settings → Updates**. You can read the release notes before downloading the APK.
 

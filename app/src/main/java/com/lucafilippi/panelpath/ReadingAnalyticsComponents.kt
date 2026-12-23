@@ -254,7 +254,8 @@ import java.util.UUID
             val issue = issues[event.issueId]
             Column {
                 if (issue != null) IssueCard(issue.title, issue.series, issue.number, issue.image,
-                    "${home.label} · ${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} · ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}") { if (home == vm.universe) onIssue(issue.id) else editing = event }
+                    "${home.label} · ${(event.readDate ?: event.readMonth)?.displayDate(strings) ?: strings.getString(R.string.ui_unknown_date)} ${event.readTime.orEmpty()} · ${if (event.reread) strings.getString(R.string.ui_reread) else strings.getString(R.string.ui_first_read)}",
+                    physical = issue.isInPhysicalCollection) { if (home == vm.universe) onIssue(issue.id) else editing = event }
                 FlowRow {
                     TextButton(onClick = { editing = event }) { Text(if (event.readDate == null) strings.getString(R.string.ui_add_date) else strings.getString(R.string.ui_edit_date)) }
                     TextButton(onClick = { deleting = event }) { Text(strings.getString(R.string.ui_delete_entry)) }

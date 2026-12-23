@@ -41,7 +41,7 @@ internal fun seriesNavigation(
     count: Int?, hasNext: Boolean, catalogComplete: Boolean
 ): SeriesNavigation {
     val ids = series.catalogLinks().keys().toSet()
-    val local = issues.filter { it.metronSeriesId in ids }
+    val local = issues.filter { !it.collectionOnly && it.metronSeriesId in ids }
     val byKey = local.flatMap { issue -> issue.catalogLinks().keys().map { it to issue } }.toMap()
     val seen = mutableSetOf<String>()
     val rows = buildList {

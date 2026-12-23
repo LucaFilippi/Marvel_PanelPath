@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.8.1-beta — Library Refresh
+
+- The library gives covers more room. Continue reading uses a horizontal shelf, search opens on demand, and filters and sorting are managed in one sheet. The library menu contains history, queue and bulk selection. Storage and backups are unchanged.
+- A biblioteca dá mais espaço às capas. Continue a leitura em uma faixa horizontal, abra a busca quando precisar e ajuste filtros e ordenação em um único painel. O menu da biblioteca reúne histórico, fila e seleção em lote. O banco de dados e os backups permanecem iguais.
+
+## 2.8.1-beta — Library Refresh
+
+- The library shows covers sooner. Continue reading from a single horizontal shelf, search series and issues on demand, and manage filters and sorting in one sheet. The library menu holds history, the queue and multi-select. Storage and backups are unchanged.
+- A biblioteca dá mais espaço às capas. Retome as leituras em uma faixa horizontal, pesquise séries e edições pela lupa e ajuste os filtros e a ordenação em um único painel. O menu da biblioteca reúne histórico, fila e seleção em lote. O banco de dados e os backups permanecem iguais.
+
+## 2.8.0-beta — Physical Collection
+
+- Mark individual issues as **In collection**. A book icon identifies physical copies, and the **Physical collection** filter shows the total for the current universe. Ownership leaves reading history, next unread, ratings, folders, sagas and statistics unchanged.
+- Room 9 → 10 adds ownership in place. Existing issues start unchecked. JSON backups preserve physical copies, and merging older backups keeps local marks.
+- Marque edições com **Na coleção**. Um ícone de livros identifica os exemplares físicos e o filtro **Coleção física** mostra o total do universo atual. A marcação preserva o histórico, a próxima leitura, as notas, as pastas, as sagas e as estatísticas.
+- A migração do Room 9 → 10 mantém os dados e inicia todas as edições sem marcação. O backup JSON preserva os exemplares e a mesclagem com backups antigos mantém as marcas locais.
+
 ## 2.7.1-beta — Visual Polish Update
 
 - Refined typography, contrast, spacing and cover framing in both themes. The dashboard aligns metric values, improves chart labels and adapts to larger text. Navigation, features and the database stay unchanged.

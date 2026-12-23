@@ -181,7 +181,7 @@ class ReadingLogRepository(private val db: PanelDatabase) {
         val records = db.readings().forIssue(issueId)
         val latest = records.filter { it.readDate != null }.maxWithOrNull(compareBy<ReadingEvent> { it.readDate }.thenBy { it.readTime ?: "" })
         val instant = latest?.let { LocalDate.parse(it.readDate).atTime(it.readTime?.let(LocalTime::parse) ?: LocalTime.MIDNIGHT).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
-        db.issues().update(issue.copy(status = if (records.isEmpty()) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED,
+        db.issues().update(issue.copy(collectionOnly = false, status = if (records.isEmpty()) ReadingStatus.WANT_TO_READ else ReadingStatus.COMPLETED,
             completedAt = instant, queued = if (records.isEmpty()) issue.queued else false,
             queuePosition = if (records.isEmpty()) issue.queuePosition else -1, modifiedAt = System.currentTimeMillis()))
         db.sagas().touchSagasForIssue(issueId, System.currentTimeMillis())

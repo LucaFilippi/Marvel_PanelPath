@@ -15,6 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
+import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -53,17 +57,21 @@ import com.lucafilippi.panelpath.data.*
     onSeries: (Int) -> Unit, onSaga: (String) -> Unit, onQueue: () -> Unit, onHistory: () -> Unit
 ) {
     val strings = LocalContext.current.resources
-    val issues by vm.issues.collectAsStateWithLifecycle()
+    val issues by vm.allIssues.collectAsStateWithLifecycle()
     val series by vm.savedSeries.collectAsStateWithLifecycle()
     val sagas by vm.sagas.collectAsStateWithLifecycle()
     val entries by vm.sagaEntries.collectAsStateWithLifecycle()
     val tracked by vm.trackedIssues.collectAsStateWithLifecycle()
     val preferences by vm.libraryPreferences.collectAsStateWithLifecycle()
-    val tab = preferences.libraryTab
+    var physical by rememberSaveable { mutableStateOf(false) }
+    val tab = if (physical) 2 else preferences.libraryTab
     val libraryFilter = LibraryFilter.valueOf(preferences.libraryFilter)
     val librarySort = LibrarySort.valueOf(preferences.librarySort)
     var librarySearch by rememberSaveable { mutableStateOf("") }
     var selection by remember { mutableStateOf(emptySet<FolderTarget>()) }
+    var selecting by remember { mutableStateOf(false) }
+    fun finishSelection() { selection = emptySet(); selecting = false }
+    BackHandler(enabled = selecting) { finishSelection() }
     val index by vm.folderIndex.collectAsStateWithLifecycle()
     val locale = strings.configuration.locales[0]
     val folders = remember(index, locale) { index?.folders?.alphabetical(locale).orEmpty() }
@@ -71,176 +79,207 @@ import com.lucafilippi.panelpath.data.*
     val folder = folders.find { it.id == filterId }
     val allowed = folder?.let { index?.byFolder[it.id].orEmpty() }
     fun target(kind: FolderKind, id: String) = FolderTarget(vm.universe, kind, id)
-    val savedIssues = remember(issues, allowed) {
-        issues.filter { it.inLibrary && (allowed == null || target(FolderKind.ISSUE, it.id) in allowed) }
+    val options = LibraryOptions(preferences.libraryTab, physical, folder?.id, libraryFilter, librarySort)
+    val query = remember(librarySearch) { librarySearch.searchKey() }
+    val savedIssues = remember(issues, allowed, physical, query) {
+        issues.filter { issue ->
+            (if (physical) issue.isInPhysicalCollection else issue.inLibrary) &&
+                (allowed == null || target(FolderKind.ISSUE, issue.id) in allowed) &&
+                (query.isEmpty() || query in "${issue.series} ${issue.title} #${issue.number}".searchKey())
+        }
+    }
+    val physicalCount = remember(physical, issues) {
+        if (physical) issues.count { it.isInPhysicalCollection } else 0
     }
     val savedSeries = remember(series, allowed) {
         series.filter { it.inLibrary && (allowed == null || target(FolderKind.SERIES, it.id) in allowed) }
     }
     val completed = remember(savedIssues) { savedIssues.filter { it.status == ReadingStatus.COMPLETED } }
-    val shownSeries = remember(savedSeries, issues, libraryFilter, librarySearch, librarySort) {
+    val shownSeries = remember(savedSeries, issues, libraryFilter, librarySearch, librarySort, tab) {
+        if (tab > 1) return@remember emptyList()
         sortLibrarySeries(filterLibrarySeries(savedSeries, issues, libraryFilter, librarySearch), librarySort)
     }
-    val continueRows = remember(savedSeries, issues) { continueReadingSeries(savedSeries, issues) }
+    val showShelf = tab == 0 && query.isEmpty() && libraryFilter == LibraryFilter.ALL && !selecting
+    val continueRows = remember(savedSeries, issues, showShelf) {
+        if (showShelf) continueReadingSeries(savedSeries, issues) else emptyList()
+    }
     val visible = remember(tab, shownSeries, savedIssues, completed) {
         buildList {
             if (tab == 0 || tab == 1) shownSeries.forEach { add(target(FolderKind.SERIES, it.series.id)) }
-            if (tab != 1) (if (tab == 3) completed else savedIssues).forEach { add(target(FolderKind.ISSUE, it.id)) }
+            if (tab != 1) (if (tab == 3) completed else savedIssues).forEach { if (it.inLibrary) add(target(FolderKind.ISSUE, it.id)) }
         }
     }
-    fun toggle(item: FolderTarget) { selection = if (item in selection) selection - item else selection + item }
-    val activeSaga = sagas.maxByOrNull { it.updatedAt }
-    val activeProgress = activeSaga?.let { sagaProgress(entries.filter { e -> e.sagaId == it.id }, tracked, issues) }
+    fun toggle(item: FolderTarget) {
+        selecting = true
+        selection = if (item in selection) selection - item else selection + item
+    }
+    val activeSaga = remember(sagas, showShelf, folder) {
+        if (showShelf && folder == null) sagas.maxByOrNull { it.updatedAt } else null
+    }
+    val activeProgress = remember(activeSaga, entries, tracked, issues) {
+        activeSaga?.let { sagaProgress(entries.filter { e -> e.sagaId == it.id }, tracked, issues) }
+    }
+    val queued = remember(issues) { issues.count { it.queued } }
+    val summary = when {
+        physical -> strings.getQuantityString(R.plurals.physical_count, physicalCount, physicalCount)
+        tab == 1 -> strings.getQuantityString(R.plurals.folder_series_count, shownSeries.size, shownSeries.size)
+        tab == 3 -> strings.getQuantityString(R.plurals.library_issues, completed.size, completed.size)
+        else -> listOfNotNull(
+            if (tab == 0 && shownSeries.isNotEmpty())
+                strings.getQuantityString(R.plurals.folder_series_count, shownSeries.size, shownSeries.size) else null,
+            strings.getQuantityString(R.plurals.library_issues, savedIssues.size, savedIssues.size)
+        ).joinToString(" · ")
+    }
     Column(Modifier.fillMaxSize()) {
-        if (selection.isNotEmpty()) {
-            FolderSelectionBar(vm, selection, visible, { selection = it }) {
-                if (selection.all { it.kind == FolderKind.ISSUE }) {
+        if (selecting) {
+            FolderSelectionBar(vm, selection, visible, {
+                if (it.isEmpty()) finishSelection() else selection = it
+            }) {
+                if (selection.isNotEmpty() && selection.all { it.kind == FolderKind.ISSUE }) {
                     val selected = issues.filter { target(FolderKind.ISSUE, it.id) in selection }
                     bulkActions(strings).forEach { (action, label) ->
-                        TextButton(onClick = { vm.bulkAction(selected, action); selection = emptySet() }) { Text(label) }
+                        TextButton(onClick = { vm.bulkAction(selected, action); finishSelection() }) { Text(label) }
                     }
                 }
             }
         }
         val minCoverCell = if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f) 220.dp else 144.dp
         LazyVerticalGrid(columns = GridCells.Adaptive(minCoverCell), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            if (tab == 0 && continueRows.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeading(strings.getString(R.string.ui_continue_reading))
-                    continueRows.take(4).forEach { row ->
-                        Card(onClick = { row.nextIssue?.let { onIssue(it.id) } }, shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface)) {
-                            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                CoverArt(row.series.image, row.series.title, Modifier.size(54.dp, 72.dp))
-                                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                                    Text(row.series.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(strings.getString(R.string.ui_of_issues_read, row.completed, row.series.issueCount ?: "?"), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-                                    Text(strings.getString(R.string.ui_next, row.nextIssue?.number ?: "?"), color = PanelPalette.accent)
-                                }
-                                Icon(Icons.Outlined.ChevronRight, contentDescription = strings.getString(R.string.ui_continue_2e026), tint = PanelPalette.accent)
-                            }
+            if (!selecting) item(key = "library-tools", span = { GridItemSpan(maxLineSpan) }) {
+                LibraryToolbar(summary, queued, options, folders, change = { updated ->
+                    physical = updated.physical
+                    filterId = updated.folderId
+                    if (updated.tab != options.tab || updated.status != libraryFilter || updated.sort != librarySort) {
+                        vm.updateLibraryPreferences {
+                            it.copy(libraryTab = updated.tab, libraryFilter = updated.status.name, librarySort = updated.sort.name)
                         }
                     }
-                }
+                }, librarySearch, { librarySearch = it }, onHistory, onQueue,
+                    onSelect = if (visible.isEmpty()) null else ({ selecting = true }))
             }
-            if (folder == null && tab == 0 && activeSaga != null && activeProgress != null && activeProgress.nextIssueId != null) item(span = { GridItemSpan(maxLineSpan) }) {
-                Card(onClick = { onSaga(activeSaga.id) }, shape = PanelShape.feature, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface),
-                    border = BorderStroke(1.dp, PanelPalette.border)) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CoverArt(activeSaga.cover, activeSaga.name, Modifier.width(112.dp).height(150.dp))
-                        Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(activeSaga.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2)
-                            Text(strings.getString(R.string.ui_continue_your_journey), color = PanelPalette.muted)
-                            Text(strings.getString(R.string.ui_of_issues, activeProgress.completed, activeProgress.total), color = PanelPalette.muted)
-                            PanelProgress(activeProgress.percent / 100f, Modifier.fillMaxWidth())
-                            activeProgress.nextIssueId?.let { next ->
-                                Button(onClick = { onIssue(next) }, colors = panelActionColors()) { Text(strings.getString(R.string.ui_continue_ab346)) }
-                            }
-                        }
-                    }
-                }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeading(strings.getString(R.string.ui_my_library), strings.getString(R.string.ui_issues_completed_91a45, savedIssues.size, completed.size))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilledTonalButton(onClick = onHistory) { Text(strings.getString(R.string.ui_reading_history)) }
-                        FilledTonalButton(onClick = onQueue) { Text(strings.getString(R.string.ui_reading_queue_36266, issues.count { it.queued })) }
-                        TextButton(onClick = onManual) { Text(strings.getString(R.string.ui_add_comic_manually_2e64d)) }
-                    }
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(strings.getString(R.string.ui_all), strings.getString(R.string.ui_series), strings.getString(R.string.ui_issues_30ce4), strings.getString(R.string.ui_completed)).forEachIndexed { index, label ->
-                            FilterChip(tab == index, onClick = { vm.updateLibraryPreferences { it.copy(libraryTab = index) } }, label = { Text(label) },
-                                shape = PanelShape.control)
-                        }
-                    }
-                    if (folders.isNotEmpty()) AnalyticsChoice(stringResource(R.string.folder_filter),
-                        folder, listOf(null) + folders, { it?.name ?: strings.getString(R.string.folder_any) }) {
-                        filterId = it?.id
-                    }
-                    if (tab == 0 || tab == 1) {
-                        OutlinedTextField(librarySearch, { librarySearch = it }, shape = PanelShape.control, colors = panelSearchColors(), label = { Text(strings.getString(R.string.ui_search_saved_series)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            LibraryFilter.values().forEach { option -> FilterChip(libraryFilter == option, onClick = { vm.updateLibraryPreferences { it.copy(libraryFilter = option.name) } }, label = { Text(option.displayName(strings)) }) }
-                        }
-                        var sortMenu by remember { mutableStateOf(false) }
-                        Box {
-                            TextButton(onClick = { sortMenu = true }) { Text(strings.getString(R.string.ui_sort, librarySort.displayName(strings))) }
-                            DropdownMenu(sortMenu, { sortMenu = false }) { LibrarySort.values().forEach { option -> DropdownMenuItem(text = { Text(option.displayName(strings)) }, onClick = { vm.updateLibraryPreferences { it.copy(librarySort = option.name) }; sortMenu = false }) } }
-                        }
-                    }
+            if (continueRows.isNotEmpty() || activeProgress?.nextIssueId != null) {
+                item(key = "library-continue", span = { GridItemSpan(maxLineSpan) }) {
+                    ContinueShelf(continueRows, activeSaga, activeProgress, onIssue, onSaga)
                 }
             }
             if (tab == 0 || tab == 1) gridItems(shownSeries, key = { "series-${it.series.id}" }) { row ->
                 val item = target(FolderKind.SERIES, row.series.id)
-                LibraryItemActions(vm, item, row.series.title, item in selection, { toggle(item) }) { longPress ->
-                    SeriesLibraryCard(row.series, row.completed, { vm.favoriteSeries(row.series.metronId, !row.series.favorite) },
-                        { onSeries(row.series.metronId) }, longPress = longPress)
+                val series = row.series
+                var foldersOpen by remember { mutableStateOf(false) }
+                if (foldersOpen) FolderSheet(vm, setOf(item), { foldersOpen = false })
+                SeriesLibraryCard(series, row.completed, { vm.favoriteSeries(series.metronId, !series.favorite) },
+                    onClick = { if (selecting) toggle(item) else onSeries(series.metronId) }, selecting = selecting,
+                    longPress = if (selecting) null else ({ foldersOpen = true })) {
+                    if (selecting) LibraryCheck(series.title, item in selection) { toggle(item) }
+                    else SeriesActions({ foldersOpen = true }, { toggle(item) })
                 }
             }
             if (tab != 1) gridItems(if (tab == 3) completed else savedIssues, key = { "issue-${it.id}" }) { item ->
                 val ref = target(FolderKind.ISSUE, item.id)
-                LibraryItemActions(vm, ref, item.title, ref in selection, { toggle(ref) }) { longPress ->
-                    IssueLibraryCard(item, { onIssue(item.id) }, longPress)
-                    IssueQuickActions(vm, item, onIssue)
+                var foldersOpen by remember { mutableStateOf(false) }
+                if (foldersOpen) FolderSheet(vm, setOf(ref), { foldersOpen = false })
+                IssueLibraryCard(item, onClick = {
+                    if (!selecting) onIssue(item.id) else if (item.inLibrary) toggle(ref)
+                }, longPress = if (!selecting && item.inLibrary) ({ foldersOpen = true }) else null) {
+                    if (selecting) {
+                        if (item.inLibrary) LibraryCheck(item.title, ref in selection) { toggle(ref) }
+                    } else {
+                        if (item.isInPhysicalCollection) CollectionToggle(true, item.title) { vm.togglePhysical(item) }
+                        IssueQuickActions(vm, item, onIssue, { foldersOpen = true }, { toggle(ref) })
+                    }
                 }
             }
             if ((tab == 0 && shownSeries.isEmpty() && savedIssues.isEmpty()) || (tab == 1 && shownSeries.isEmpty()) ||
                 (tab == 2 && savedIssues.isEmpty()) || (tab == 3 && completed.isEmpty())) item(span = { GridItemSpan(maxLineSpan) }) {
-                PanelNotice(when (tab) { 1 -> strings.getString(R.string.ui_no_series_saved_yet_find_one_in_search); 2 -> strings.getString(R.string.ui_no_issues_saved_yet_add_a_comic_or_search_metron); 3 -> strings.getString(R.string.ui_completed_issues_will_appear_here_including_issues_finished_); else -> strings.getString(R.string.ui_your_library_is_empty_add_a_comic_to_begin) })
+                val empty = when {
+                    query.isNotEmpty() || folder != null || (options.showsSeries && libraryFilter != LibraryFilter.ALL) -> R.string.folder_nomatch
+                    physical -> R.string.physical_empty
+                    tab == 1 -> R.string.ui_no_series_saved_yet_find_one_in_search
+                    tab == 2 -> R.string.ui_no_issues_saved_yet_add_a_comic_or_search_metron
+                    tab == 3 -> R.string.ui_completed_issues_will_appear_here_including_issues_finished_
+                    else -> R.string.ui_your_library_is_empty_add_a_comic_to_begin
+                }
+                Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(empty), color = PanelPalette.muted, style = MaterialTheme.typography.bodyMedium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    if (empty == R.string.ui_your_library_is_empty_add_a_comic_to_begin)
+                        Button(onClick = onManual, colors = panelActionColors(), shape = PanelShape.control) {
+                            Text(stringResource(R.string.ui_add_comic_manually))
+                        }
+                }
             }
         }
     }
 }
 
-@Composable private fun LibraryItemActions(vm: PanelViewModel, target: FolderTarget, title: String,
-    selected: Boolean, toggle: () -> Unit, card: @Composable (onLongPress: () -> Unit) -> Unit) {
-    var show by remember { mutableStateOf(false) }
+@Composable private fun LibraryCheck(title: String, selected: Boolean, toggle: () -> Unit) {
     val label = stringResource(R.string.folder_select, title)
-    Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Checkbox(selected, { toggle() }, Modifier.semantics { contentDescription = label })
-            IconButton(onClick = { show = true }) {
-                Icon(Icons.Outlined.CreateNewFolder, stringResource(R.string.folder_add), tint = PanelPalette.muted)
-            }
+    Checkbox(selected, { toggle() }, Modifier.semantics { contentDescription = label })
+}
+
+@Composable private fun SeriesActions(folders: () -> Unit, select: () -> Unit) {
+    val strings = LocalContext.current.resources
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.MoreVert, stringResource(R.string.library_series_actions), tint = PanelPalette.muted)
         }
-        card { show = true }
+        DropdownMenu(open, { open = false }, containerColor = PanelPalette.raised) {
+            DropdownMenuItem(text = { Text(strings.getString(R.string.folder_add)) },
+                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, null) },
+                onClick = { open = false; folders() })
+            DropdownMenuItem(text = { Text(strings.getString(R.string.folder_pick)) },
+                onClick = { open = false; select() })
+        }
     }
-    if (show) FolderSheet(vm, setOf(target), { show = false })
 }
 
 @Composable internal fun SeriesLibraryCard(series: SavedSeries, completed: Int, onFavorite: () -> Unit,
-    onClick: () -> Unit, selecting: Boolean = false, longPress: (() -> Unit)? = null) {
+    onClick: () -> Unit, selecting: Boolean = false, longPress: (() -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null) {
     val strings = LocalContext.current.resources
     Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
         Column(Modifier.combinedClickable(onClick = onClick, onLongClick = longPress,
             onLongClickLabel = longPress?.let { strings.getString(R.string.folder_add) })) {
-            CoverArt(series.image, series.title, Modifier.fillMaxWidth().aspectRatio(.68f))
+            LibraryCover(series.image, series.title)
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(series.title.displaySeriesTitle(strings), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 listOfNotNull(series.year?.toString(), series.volume?.let { "Vol. $it" }).joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PanelPalette.muted) }
-                if (!selecting) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = onFavorite, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(if (series.favorite) strings.getString(R.string.ui_favorite) else strings.getString(R.string.ui_favorite_328d0), color = if (series.favorite) PanelPalette.accent else PanelPalette.muted) }
-                    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(strings.getString(R.string.ui_open)) }
-                }
                 Text(if (series.issueCount != null) strings.getString(R.string.ui_of_issues, completed, series.issueCount) else strings.getString(R.string.ui_completed_04c16, completed), color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
                 series.issueCount?.takeIf { it > 0 }?.let { PanelProgress(completed.toFloat() / it, Modifier.fillMaxWidth()) }
+            }
+            if (!selecting || actions != null) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                if (!selecting) IconToggleButton(series.favorite, onCheckedChange = { onFavorite() }) {
+                    Icon(if (series.favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        stringResource(if (series.favorite) R.string.library_unfavorite else R.string.library_favorite),
+                        Modifier.size(20.dp), tint = if (series.favorite) PanelPalette.accent else PanelPalette.muted)
+                }
+                actions?.invoke()
             }
         }
     }
 }
 
-@Composable internal fun IssueLibraryCard(issue: SavedIssue, onClick: () -> Unit, longPress: (() -> Unit)? = null) {
+@Composable internal fun IssueLibraryCard(issue: SavedIssue, onClick: () -> Unit, longPress: (() -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null) {
     val strings = LocalContext.current.resources
     Card(shape = PanelShape.card, colors = CardDefaults.cardColors(containerColor = PanelPalette.surface), border = BorderStroke(1.dp, PanelPalette.border)) {
         Column(Modifier.combinedClickable(onClick = onClick, onLongClick = longPress,
             onLongClickLabel = longPress?.let { strings.getString(R.string.folder_add) })) {
-            CoverArt(issue.image, issue.title, Modifier.fillMaxWidth().aspectRatio(.68f))
+            LibraryCover(issue.image, issue.title)
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(issue.title.displayIssueTitle(strings), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val edition = listOfNotNull(issue.volume?.let { "Vol. $it" }, issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · ")
                 if (edition.isNotEmpty()) Text(edition, color = PanelPalette.muted, style = MaterialTheme.typography.bodySmall)
-                Text(issue.status.label(), color = if (issue.status == ReadingStatus.COMPLETED) PanelPalette.success else PanelPalette.ink,
+            }
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(issue.status.label(), Modifier.weight(1f),
+                    color = if (issue.status == ReadingStatus.COMPLETED) PanelPalette.success else PanelPalette.muted,
                     style = MaterialTheme.typography.labelMedium)
+                actions?.invoke()
             }
         }
     }
@@ -526,7 +565,7 @@ import com.lucafilippi.panelpath.data.*
 
 @Composable internal fun SavedDetailsV2Screen(vm: PanelViewModel, id: String, onDone: () -> Unit) {
     val strings = LocalContext.current.resources
-    val issues by vm.issues.collectAsStateWithLifecycle()
+    val issues by vm.allIssues.collectAsStateWithLifecycle()
     val issue = issues.find { it.id == id }
     var choosingSaga by remember { mutableStateOf(false) }
     var readingEditor by remember { mutableStateOf(false) }
@@ -539,7 +578,10 @@ import com.lucafilippi.panelpath.data.*
         ComicHero(issue.title.displayIssueTitle(strings), issue.image, listOfNotNull(issue.series.takeIf { it.isNotBlank() },
             issue.number.takeIf { it.isNotBlank() }?.let { "#$it" }, issue.volume?.let { "Vol. $it" }, issue.year?.toString()).joinToString(" · "), shared = cover)
         AnalyticsCard(strings.getString(R.string.ui_reading_status)) { StatusPicker(issue.status, showLabel = false) { vm.setStatus(issue, it) } }
-        if (issue.inLibrary) AddToFoldersButton(vm, FolderTarget(vm.universe, FolderKind.ISSUE, issue.id))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CollectionChip(issue.isInPhysicalCollection) { vm.togglePhysical(issue) }
+            if (issue.inLibrary) AddToFoldersButton(vm, FolderTarget(vm.universe, FolderKind.ISSUE, issue.id))
+        }
         DetailedRatingCard(issue, shared = cover) { category, value -> vm.rate(issue, category, value) }
         AnalyticsCard(strings.getString(R.string.ui_comic_details)) {
             issue.publisher?.let { Text(strings.getString(R.string.ui_publisher, it), color = PanelPalette.muted) }
@@ -562,7 +604,7 @@ import com.lucafilippi.panelpath.data.*
     val data by vm.selectedIssue.collectAsStateWithLifecycle()
     val busy by vm.issueBusy.collectAsStateWithLifecycle()
     val failure by vm.issueFailure.collectAsStateWithLifecycle()
-    val issues by vm.issues.collectAsStateWithLifecycle()
+    val issues by vm.allIssues.collectAsStateWithLifecycle()
     var choosingSaga by remember { mutableStateOf(false) }
     var readingIssue by remember { mutableStateOf<SavedIssue?>(null) }
     val readingEvents by vm.readingEvents.collectAsStateWithLifecycle()
@@ -573,7 +615,13 @@ import com.lucafilippi.panelpath.data.*
         else if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failure != null) PanelNotice(failure.orEmpty())
         data?.let { issue ->
-            val canonical = issues.find { it.metronId == issue.id } ?: issues.singleOrNull { it.matchesCatalogId(issue.id) }
+            val canonical = remember(issues, issue) {
+                val links = issue.links.withKey(issue.id)
+                val keys = links.keys()
+                issues.find { it.metronId == issue.id } ?: issues.singleOrNull { saved ->
+                    saved.catalogLinks().keys().any(keys::contains)
+                }?.takeIf { it.catalogLinks().compatible(links) }
+            }
             val cover = rememberIssueCover(canonical.displayedCover(issue))
             ComicHero(issue.officialTitle().displayIssueTitle(strings), canonical.displayedCover(issue), listOfNotNull(issue.series?.name,
                 issue.number?.takeIf { it.isNotBlank() }?.let { "#$it" }).joinToString(" · "), shared = cover)
@@ -582,7 +630,10 @@ import com.lucafilippi.panelpath.data.*
             AnalyticsCard(strings.getString(R.string.ui_reading_status)) {
                 StatusPicker(canonical?.status ?: ReadingStatus.WANT_TO_READ, showLabel = false) { vm.setRemoteStatus(issue, it) }
             }
-            if (canonical?.inLibrary == true) AddToFoldersButton(vm, FolderTarget(vm.universe, FolderKind.ISSUE, canonical.id))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CollectionChip(canonical?.isInPhysicalCollection == true) { vm.togglePhysical(issue) }
+                if (canonical?.inLibrary == true) AddToFoldersButton(vm, FolderTarget(vm.universe, FolderKind.ISSUE, canonical.id))
+            }
             DetailedRatingCard(canonical, issue, cover) { category, value -> vm.rateRemote(issue, category, value) }
             AnalyticsCard(strings.getString(R.string.ui_comic_details)) {
                 issue.coverDate?.let { Text(strings.getString(R.string.ui_cover_date, it.displayDate(strings)), color = PanelPalette.muted) }
@@ -607,7 +658,10 @@ import com.lucafilippi.panelpath.data.*
     val hasNext by vm.issuesHasNext.collectAsStateWithLifecycle()
     val busy by vm.seriesBusy.collectAsStateWithLifecycle()
     val failure by vm.seriesFailure.collectAsStateWithLifecycle()
-    val all by vm.issues.collectAsStateWithLifecycle()
+    val all by vm.allIssues.collectAsStateWithLifecycle()
+    val physicalKeys = remember(all) {
+        all.asSequence().filter { it.isInPhysicalCollection }.flatMap { it.catalogLinks().keys() }.toHashSet()
+    }
     val savedSeries by vm.savedSeries.collectAsStateWithLifecycle()
     val saved = savedSeries.find { it.metronId == id } ?: savedSeries.singleOrNull { it.matchesCatalogId(id) }
     val dto = remote?.takeIf { it.id == id } ?: saved?.let { CatalogSeries(it.metronId, it.title, it.year, it.publisher?.let { name -> CatalogPublisher(name = name) }, it.issueCount, it.description) }
@@ -694,11 +748,14 @@ import com.lucafilippi.panelpath.data.*
                     Box(border) {
                         val issue = row.saved
                         if (issue != null) {
-                            IssueCard(issue.title, issue.series, row.number, issue.image, issue.status.label()) { onSavedIssue(issue.id) }
+                            IssueCard(issue.title, issue.series, row.number, issue.image, issue.status.label(),
+                                issue.isInPhysicalCollection, { vm.togglePhysical(issue) }) { onSavedIssue(issue.id) }
                         } else {
                             val item = requireNotNull(row.catalog)
                             IssueCard(item.officialTitle().displayIssueTitle(strings), item.series?.name.orEmpty(),
-                                row.number, item.image, strings.getString(R.string.ui_browse_issue)) { onIssue(item.id) }
+                                row.number, item.image, strings.getString(R.string.ui_browse_issue),
+                                item.id in physicalKeys || item.links.keys().any(physicalKeys::contains),
+                                { vm.togglePhysical(item) }) { onIssue(item.id) }
                         }
                     }
                 }

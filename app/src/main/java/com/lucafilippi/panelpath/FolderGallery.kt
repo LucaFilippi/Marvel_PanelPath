@@ -1,6 +1,9 @@
 package com.lucafilippi.panelpath
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.Icons
@@ -30,12 +33,33 @@ import androidx.compose.ui.graphics.Brush
     val preferences by vm.libraryPreferences.collectAsStateWithLifecycle()
     val folders = preferences.foldersView
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        PanelHeader(stringResource(R.string.app_name), "", onSettings)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PanelLogo(Modifier.size(34.dp), vm.universe)
+            Text(stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 8.dp),
+                style = MaterialTheme.typography.headlineSmall, color = PanelPalette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            IconButton(onClick = onSettings) {
+                Icon(Icons.Outlined.Settings, stringResource(R.string.ui_settings), tint = PanelPalette.muted)
+            }
+            if (!folders) FilledTonalIconButton(onClick = onManual, shape = PanelShape.control) {
+                Icon(Icons.Outlined.Add, stringResource(R.string.ui_add_comic_manually), tint = PanelPalette.accent)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).background(PanelPalette.surface, PanelShape.card)
+            .selectableGroup().padding(4.dp)) {
             listOf(R.string.folder_all, R.string.folder_tabs).forEachIndexed { i, label ->
-                SegmentedButton(selected = folders == (i == 1),
-                    onClick = { vm.updateLibraryPreferences { it.copy(foldersView = i == 1) } },
-                    shape = SegmentedButtonDefaults.itemShape(i, 2), label = { Text(stringResource(label)) })
+                val active = folders == (i == 1)
+                val tint = if (active) PanelPalette.ink else PanelPalette.muted
+                Row(Modifier.weight(1f).clip(PanelShape.control)
+                    .then(if (active) Modifier.background(PanelPalette.raised) else Modifier)
+                    .selectable(active, role = Role.Tab) {
+                        if (!active) vm.updateLibraryPreferences { it.copy(foldersView = i == 1) }
+                    }.heightIn(min = 48.dp).padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (i == 0) Icons.Outlined.GridView else Icons.Outlined.Folder, null,
+                        Modifier.size(19.dp), tint = if (active) PanelPalette.accent else tint)
+                    Text(stringResource(label), Modifier.padding(start = 8.dp), color = tint,
+                        style = MaterialTheme.typography.titleSmall)
+                }
             }
         }
         if (folders) FolderGallery(vm, onFolder)

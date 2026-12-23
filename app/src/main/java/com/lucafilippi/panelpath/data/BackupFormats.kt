@@ -84,7 +84,7 @@ private fun parseRows(root: JsonObject): PanelBackup {
         "events" to "id issueId createdAt reread automatic requestId",
         "goals" to "id name period target enabled createdDate"
     )
-    val bools = setOf("inLibrary", "favorite", "queued", "reread", "automatic", "enabled")
+    val bools = setOf("inLibrary", "favorite", "queued", "reread", "automatic", "enabled", "isInPhysicalCollection", "collectionOnly")
     val ints = setOf("addedAt", "modifiedAt", "savedAt", "createdAt", "updatedAt", "metronId", "position", "queuePosition", "target", "key", "libraryTab")
     fun verify(row: JsonObject, fields: String) = fields.split(' ').forEach { field ->
         val value = row.get(field)
@@ -100,7 +100,14 @@ private fun parseRows(root: JsonObject): PanelBackup {
     verify(root, "format appVersion exportedAt")
     required.forEach { (key, fields) ->
         require(root.get(key)?.isJsonArray == true) { "Missing backup section: $key." }
-        root.getAsJsonArray(key).forEach { verify(it.asJsonObject, fields) }
+        root.getAsJsonArray(key).forEach {
+            val row = it.asJsonObject
+            verify(row, fields)
+            if (key == "issues") {
+                if (row.has("isInPhysicalCollection")) verify(row, "isInPhysicalCollection")
+                if (row.has("collectionOnly")) verify(row, "collectionOnly")
+            }
+        }
     }
     require(root.get("preferences")?.isJsonObject == true) { "Missing backup preferences." }
     verify(root.getAsJsonObject("preferences"), "key libraryTab libraryFilter librarySort")
@@ -207,7 +214,7 @@ fun writeStatisticsCsv(data: PanelBackup, output: Writer, events: List<ReadingEv
     counts("year", months.map { it.substringBeforeLast('-') })
     counts("weekday", dates.map { it.dayOfWeek.name })
     val completions = data.events.filter { !it.reread }.associateBy { it.issueId }
-    val bySeries = data.issues.withCanonicalSeries(data.series).groupBy { it.metronSeriesId }
+    val bySeries = data.issues.filterNot { it.collectionOnly }.withCanonicalSeries(data.series).groupBy { it.metronSeriesId }
     data.series.forEach { series ->
         val members = bySeries[series.metronId].orEmpty()
         if (series.issueCount != null && series.issueCount > 0 && members.size == series.issueCount && members.all { it.status == ReadingStatus.COMPLETED }) {

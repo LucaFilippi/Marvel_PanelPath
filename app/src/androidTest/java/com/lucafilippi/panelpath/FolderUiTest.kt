@@ -102,6 +102,8 @@ class FolderUiTest {
         waitFor("Céu")
         press("Selecionar todos os visíveis")
         press("Salvar")
+        // The picker title and the folder button share the same label. Wait for the save callback.
+        compose.waitUntil(15000) { !adding }
         waitFor("Adicionar conteúdo")
         press("Céu")
         compose.runOnIdle { assertEquals(other, opened?.target) }

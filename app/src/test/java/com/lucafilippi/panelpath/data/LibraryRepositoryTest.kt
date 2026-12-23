@@ -23,6 +23,13 @@ class LibraryRepositoryTest {
         }
         override suspend fun update(issue: SavedIssue) { state.value = state.value.map { if (it.id == issue.id) issue else it } }
         override suspend fun delete(issue: SavedIssue) { state.value = state.value.filterNot { it.id == issue.id } }
+        override suspend fun togglePhysicalCollection(id: String) {
+            val row = byId(id) ?: return
+            update(row.copy(isInPhysicalCollection = !row.isInPhysicalCollection))
+        }
+        override suspend fun includeInReadingCatalog(id: String) {
+            byId(id)?.let { update(it.copy(collectionOnly = false)) }
+        }
         override suspend fun setInLibrary(id: String, saved: Boolean, now: Long) { state.value = state.value.map { if (it.id == id) it.copy(inLibrary = saved, modifiedAt = now) else it } }
         override suspend fun setQueued(id: String, queued: Boolean, position: Int, now: Long) { state.value = state.value.map { if (it.id == id) it.copy(queued = queued, queuePosition = position, modifiedAt = now) else it } }
         override suspend fun setQueuePosition(id: String, position: Int) { state.value = state.value.map { if (it.id == id) it.copy(queuePosition = position) else it } }
